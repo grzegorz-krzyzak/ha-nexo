@@ -29,6 +29,17 @@ THERMOSTATS = {
 HALL, GARAGE = "climate.nexo_trs_hall", "climate.nexo_trs_garage"
 
 
+def test_the_thermostat_uses_the_native_names() -> None:
+    """Home Assistant 2026.11 renamed the temperatures to native_* and drops the old names in 2027.11 (a
+    warning in the log until then) - the class defines none of them."""
+    from custom_components.nexo.climate import NexoThermostat
+
+    old = ("current_temperature", "target_temperature", "_attr_temperature_unit", "temperature_unit")
+    assert not [name for name in old if name in vars(NexoThermostat)]
+    new = ("native_current_temperature", "native_target_temperature", "_attr_native_temperature_unit")
+    assert all(name in vars(NexoThermostat) for name in new)
+
+
 def test_state_unpacks_as_measured() -> None:
     # TRS ATTIC, 2026-10-03: threshold 30 active output off; 10 with output on; off
     assert ThermostatState.unpack(0x012C0100) == ThermostatState(30.0, True, False)

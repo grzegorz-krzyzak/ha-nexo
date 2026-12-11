@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import HomeAssistant
@@ -217,7 +217,7 @@ async def test_legacy_title_migrated(hass: HomeAssistant, fake_nexo) -> None:
 async def test_connection_sensor(hass: HomeAssistant, fake_nexo, freezer) -> None:
     from datetime import timedelta
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     entry = await _setup(hass)
     entity_id = "binary_sensor.nexo_connection_to_central_unit"
@@ -242,7 +242,7 @@ async def test_reload_after_failed_cycles(hass: HomeAssistant, fake_nexo, freeze
     from datetime import timedelta
     from unittest.mock import patch
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     from custom_components.nexo.nexo_client import NexoConnectionError
 
@@ -305,7 +305,7 @@ async def test_keepalive_pings_only_a_quiet_connection(hass: HomeAssistant, fake
 async def _tick(hass: HomeAssistant, freezer, seconds: float) -> None:
     from datetime import timedelta
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     freezer.tick(timedelta(seconds=seconds))
     async_fire_time_changed(hass)

@@ -39,6 +39,8 @@ Not supported:
 
 ## Installation
 
+Requires Home Assistant 2026.12 or newer.
+
 Through [HACS](https://hacs.xyz):
 
 1. HACS → ⋮ → *Custom repositories* → add

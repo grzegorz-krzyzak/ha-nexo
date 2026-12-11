@@ -63,17 +63,19 @@ class NexoEntity(CoordinatorEntity[NexoCoordinator]):
                 translation_key="central_unit",
             )
             return
-        self._attr_device_info = DeviceInfo(
+        device = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_{group}")},
             manufacturer=MANUFACTURER,
             model=self._model,
             translation_key=group,
         )
-        # The central unit's device is registered before the platforms set up
+        # The central unit's device is registered before the platforms set up. An
+        # attribute, not a key: device infos are dataclasses (Home Assistant 2026.12)
         if central := dr.async_get(coordinator.hass).async_get_device_by_identifier(
             (DOMAIN, entry.entry_id), entry.entry_id
         ):
-            self._attr_device_info["via_device_id"] = central.id
+            device.via_device_id = central.id
+        self._attr_device_info = device
         if name is not None and group != "weather_station":
             self._suggest_entity_id(name)
 

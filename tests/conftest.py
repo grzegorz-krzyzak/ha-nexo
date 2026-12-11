@@ -14,9 +14,10 @@ from custom_components.nexo.nexo_client import (
 )
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    yield
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """Each test's Home Assistant in a folder of its own (custom integrations load by default)."""
+    return hass_tmp_config_dir
 
 
 @pytest.fixture(autouse=True)

@@ -68,7 +68,8 @@ class NexoThermostat(NexoResourceEntity, ClimateEntity):
         | ClimateEntityFeature.TURN_ON
         | ClimateEntityFeature.TURN_OFF
     )
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    # The native_* names (Home Assistant 2026.11; the old ones go in 2027.11)
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     # The threshold is in tenths both ways: read in the state word, written as
     # NexoVision writes it (captured; 'ustaw' would drop the fraction)
     _attr_precision = PRECISION_TENTHS
@@ -90,11 +91,11 @@ class NexoThermostat(NexoResourceEntity, ClimateEntity):
         return None if raw is None else ThermostatState.unpack(raw)
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         return thermometer_celsius((self.coordinator.data or {}).get(self._thermometer))
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         state = self._state
         return None if state is None else state.threshold
 
