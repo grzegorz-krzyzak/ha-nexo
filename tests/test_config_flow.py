@@ -38,7 +38,12 @@ async def test_user_flow_bad_password(hass: HomeAssistant, fake_nexo) -> None:
 
 
 async def _pick(hass: HomeAssistant, flow_id: str, step: str):
-    return await hass.config_entries.options.async_configure(flow_id, {"next_step_id": step})
+    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": step})
+    if step == "save":
+        # The save reloads the entry in the background: a test must not end while the reload (and the
+        # registries' delayed write it schedules) still runs - a lingering timer on a slower machine
+        await hass.async_block_till_done()
+    return result
 
 
 async def _submit(hass: HomeAssistant, flow_id: str, data: dict):
