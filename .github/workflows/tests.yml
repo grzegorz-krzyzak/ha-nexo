@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+# The jobs only read the repository
+permissions:
+  contents: read
+
+# Every action pinned to a commit, its version in the comment: a moved tag or branch cannot change what
+# runs here. Updated by hand (the same pins as ha-wristtalk)
+
+jobs:
+  hassfest:
+    # Home Assistant's own validation of an integration: the manifest, translations, the config flow
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235  # master, 2026-11-23
+
+  hacs:
+    # What HACS needs from the repository: hacs.json, the layout, the description and topics
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa  # main, 2026-06-08
+        with:
+          category: integration
+
+  pytest:
+    name: pytest (Home Assistant ${{ matrix.home-assistant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The minimum (hacs.json, README) and the house's current version, both tested; an update moves only
+        # the second, the minimum moves only for a concrete reason given in the release notes
+        home-assistant: ["2026.12.0", "2026.12.2"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Python packages
+        # pytest-homeassistant (Home Assistant's own, its version = the Home Assistant it pins) at the matrix's
+        # version; pytest-cov for the coverage
+        run: |
+          python -m pip install --upgrade pip
+          pip install "pytest-homeassistant==${{ matrix.home-assistant }}" pytest-cov==7.1.0 coverage==7.16.2
+      - name: pytest
+        run: python -m pytest -q --cov=custom_components.nexo --cov-report=term-missing

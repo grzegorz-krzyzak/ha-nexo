@@ -1,5 +1,7 @@
 # Nexwell Nexo for Home Assistant
 
+[![Tests](https://github.com/grzegorz-krzyzak/ha-nexo/actions/workflows/tests.yml/badge.svg)](https://github.com/grzegorz-krzyzak/ha-nexo/actions/workflows/tests.yml)
+
 A Home Assistant integration for the Nexwell Nexo home
 automation system, talking to the central unit over its LAN card - the same
 connection the NexoVision app uses. Local polling, no cloud.
@@ -508,6 +510,18 @@ first read after a pause would find the connection gone and have to
 reconnect. So once the connection has been quiet for 3 s the integration
 sends a `ping`, which the card answers itself without involving the central
 unit.
+
+## Tests
+
+Run on every push (GitHub Actions): Home Assistant's validation (hassfest), HACS's check and the tests on the
+minimum Home Assistant (`hacs.json`) and the current one. Locally, in a Python 3.14 virtual environment:
+
+```
+pip install pytest-homeassistant==2026.12.2 pytest-cov
+python -m pytest -q
+```
+
+`pytest-homeassistant`'s version is the Home Assistant version it tests against.
 
 ## Credits
 
