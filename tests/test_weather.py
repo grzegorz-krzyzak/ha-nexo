@@ -124,6 +124,8 @@ async def test_options_switch(hass: HomeAssistant, fake_nexo) -> None:
         flow_id, {"weather_station": True}
     )
     await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "save"})
+    # The save reloads the entry in the background: wait for it (a lingering timer otherwise)
+    await hass.async_block_till_done()
     assert entry.options["weather_station"] == STATION
 
 

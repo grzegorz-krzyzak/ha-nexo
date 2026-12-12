@@ -230,6 +230,8 @@ async def test_options_store_thermometer_and_range(
     assert result["type"] is FlowResultType.MENU
     assert result["description_placeholders"]["thermostats"] == "2"
     await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "save"})
+    # The save reloads the entry in the background: wait for it (a lingering timer otherwise)
+    await hass.async_block_till_done()
     assert entry.options["thermostats"] == [
         {
             "name": "TRS GARAGE",

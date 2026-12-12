@@ -133,6 +133,8 @@ async def test_options_pick_partitions_and_modes(
     )
     assert result["type"] is FlowResultType.MENU
     await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "save"})
+    # The save reloads the entry in the background: wait for it (a lingering timer otherwise)
+    await hass.async_block_till_done()
     assert entry.options["partitions"] == [
         {"name": "NIGHT", "mode": "armed_night"},
         {"name": "FIRE", "mode": "armed_away"},
