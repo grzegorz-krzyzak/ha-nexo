@@ -1,6 +1,9 @@
 {
   "domain": "nexo",
   "name": "Nexwell Nexo",
+  "categories": [
+    "hubs_protocols.building_automation"
+  ],
   "codeowners": [
     "@grzegorz-krzyzak"
   ],
