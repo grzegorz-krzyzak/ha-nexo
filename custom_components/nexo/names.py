@@ -41,21 +41,37 @@ from .const import (
 def used_names(options: Mapping[str, Any]) -> set[str]:
     """Every resource the integration reads or drives by name."""
     return {
-        *(n for key in (
-            OPT_BINARY_SENSORS, OPT_THERMOMETERS, OPT_ANALOG_SENSORS, OPT_OUTPUT_SENSORS,
-            OPT_LIGHTS, OPT_DIMMERS, OPT_SWITCHES, OPT_ANALOG_OUTPUTS, OPT_WEATHER, OPT_BLINDS,
-        ) for n in options.get(key, [])),
-        *(c[k] for c in options.get(OPT_COVERS, [])
-          for k in COVER_SENSORS if c.get(k)),
+        *(
+            n
+            for key in (
+                OPT_BINARY_SENSORS,
+                OPT_THERMOMETERS,
+                OPT_ANALOG_SENSORS,
+                OPT_OUTPUT_SENSORS,
+                OPT_LIGHTS,
+                OPT_DIMMERS,
+                OPT_SWITCHES,
+                OPT_ANALOG_OUTPUTS,
+                OPT_WEATHER,
+                OPT_BLINDS,
+            )
+            for n in options.get(key, [])
+        ),
+        *(c[k] for c in options.get(OPT_COVERS, []) for k in COVER_SENSORS if c.get(k)),
         *(s for v in options.get(OPT_VALVES, []) for s in v.get(VALVE_SECTIONS, [])),
         *(v[VALVE_MAIN] for v in options.get(OPT_VALVES, []) if v.get(VALVE_MAIN)),
         *(p[PARTITION_NAME] for p in options.get(OPT_PARTITIONS, [])),
-        *(t[k] for t in options.get(OPT_THERMOSTATS, [])
-          for k in (THERMOSTAT_NAME, THERMOSTAT_THERMOMETER)),
+        *(
+            t[k]
+            for t in options.get(OPT_THERMOSTATS, [])
+            for k in (THERMOSTAT_NAME, THERMOSTAT_THERMOMETER)
+        ),
     }
 
 
-def shared_names(by_type: Mapping[str, list[str]], used: set[str]) -> dict[str, list[str]]:
+def shared_names(
+    by_type: Mapping[str, list[str]], used: set[str]
+) -> dict[str, list[str]]:
     """The used names listed under more than one type, with those types."""
     types: dict[str, list[str]] = {}
     for type_name, names in by_type.items():

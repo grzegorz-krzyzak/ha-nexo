@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import copy
-
-import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from datetime import timedelta
+from unittest.mock import patch
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+import pytest
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.nexo import _firmware_version
 from custom_components.nexo.const import DOMAIN
+from custom_components.nexo.nexo_client import NexoConnectionError
 
 OPTIONS = {
     "binary_sensors": ["KON DOOR", "PIR HALL"],
@@ -59,7 +60,9 @@ OPTIONS = {
 }
 
 
-async def _setup(hass: HomeAssistant, options=OPTIONS, minor_version: int = 2) -> MockConfigEntry:
+async def _setup(
+    hass: HomeAssistant, options=OPTIONS, minor_version: int = 2
+) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
         minor_version=minor_version,
@@ -124,7 +127,9 @@ async def test_deselected_entities_are_removed(hass: HomeAssistant, fake_nexo) -
     registry = er.async_get(hass)
     assert registry.async_get("sensor.nexo_humidity")
 
-    hass.config_entries.async_update_entry(entry, options={**OPTIONS, "analog_sensors": []})
+    hass.config_entries.async_update_entry(
+        entry, options={**OPTIONS, "analog_sensors": []}
+    )
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert registry.async_get("sensor.nexo_humidity") is None
@@ -142,19 +147,24 @@ async def test_cover_without_reed_switch(hass: HomeAssistant, fake_nexo) -> None
 
 async def test_device_shows_firmware(hass: HomeAssistant, fake_nexo) -> None:
     entry = await _setup(hass)
-    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, entry.entry_id), entry.entry_id
+    )
     assert device.sw_version == "5.53 R1PLX1H2"
     assert device.manufacturer == "Nexwell"
-
 
 
 async def test_devices_by_resource_type(hass: HomeAssistant, fake_nexo, caplog) -> None:
     """One device per item of the options menu, linked to the central unit's;
     entity ids stay nexo_<name>."""
-    entry = await _setup(hass, {**OPTIONS, "switches": ["ZG", "VENT"], "output_sensors": ["S7"]})
+    entry = await _setup(
+        hass, {**OPTIONS, "switches": ["ZG", "VENT"], "output_sensors": ["S7"]}
+    )
     devices = dr.async_get(hass)
     entities = er.async_get(hass)
-    central = devices.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+    central = devices.async_get_device_by_identifier(
+        (DOMAIN, entry.entry_id), entry.entry_id
+    )
 
     def group(entity_id: str) -> str:
         device = devices.async_get(entities.async_get(entity_id).device_id)
@@ -192,8 +202,12 @@ async def test_devices_by_resource_type(hass: HomeAssistant, fake_nexo, caplog) 
     }
     assert hass.states.get("binary_sensor.nexo_kon_door").name == "Sensors KON DOOR"
     assert central.name == "Central unit"
-    assert hass.states.get("binary_sensor.nexo_connection_to_central_unit").name == "Central unit Connection"
+    assert (
+        hass.states.get("binary_sensor.nexo_connection_to_central_unit").name
+        == "Central unit Connection"
+    )
     assert "via_device" not in caplog.text  # linked by id, as Home Assistant asks
+
 
 @pytest.mark.parametrize(
     ("info", "version"),
@@ -215,15 +229,10 @@ async def test_legacy_title_migrated(hass: HomeAssistant, fake_nexo) -> None:
 
 
 async def test_connection_sensor(hass: HomeAssistant, fake_nexo, freezer) -> None:
-    from datetime import timedelta
-
-    from pytest_homeassistant.common import async_fire_time_changed
 
     entry = await _setup(hass)
     entity_id = "binary_sensor.nexo_connection_to_central_unit"
     assert hass.states.get(entity_id).state == "on"
-
-    from custom_components.nexo.nexo_client import NexoConnectionError
 
     def down(name):
         raise NexoConnectionError("gone")
@@ -238,13 +247,9 @@ async def test_connection_sensor(hass: HomeAssistant, fake_nexo, freezer) -> Non
     assert entry.state.name == "LOADED"
 
 
-async def test_reload_after_failed_cycles(hass: HomeAssistant, fake_nexo, freezer) -> None:
-    from datetime import timedelta
-    from unittest.mock import patch
-
-    from pytest_homeassistant.common import async_fire_time_changed
-
-    from custom_components.nexo.nexo_client import NexoConnectionError
+async def test_reload_after_failed_cycles(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
 
     entry = await _setup(hass)
 
@@ -278,10 +283,14 @@ async def test_no_step_button(hass: HomeAssistant, fake_nexo) -> None:
     """A remote-style step is an automation in Home Assistant now."""
     await _setup(hass)
     assert hass.states.get("cover.nexo_garage")
-    assert not [s for s in hass.states.async_entity_ids("button") if s.endswith("_step")]
+    assert not [
+        s for s in hass.states.async_entity_ids("button") if s.endswith("_step")
+    ]
 
 
-async def test_keepalive_pings_only_a_quiet_connection(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_keepalive_pings_only_a_quiet_connection(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass)
     pings: list[None] = []
 
@@ -303,9 +312,6 @@ async def test_keepalive_pings_only_a_quiet_connection(hass: HomeAssistant, fake
 
 
 async def _tick(hass: HomeAssistant, freezer, seconds: float) -> None:
-    from datetime import timedelta
-
-    from pytest_homeassistant.common import async_fire_time_changed
 
     freezer.tick(timedelta(seconds=seconds))
     async_fire_time_changed(hass)
@@ -314,7 +320,9 @@ async def _tick(hass: HomeAssistant, freezer, seconds: float) -> None:
     await hass.async_block_till_done(wait_background_tasks=True)
 
 
-async def test_valve_state_follows_sections(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_valve_state_follows_sections(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass)
     assert hass.states.get("valve.nexo_lawn").state == "closed"
     assert hass.states.get("valve.nexo_pump").state == "unknown"
@@ -333,7 +341,9 @@ async def test_valve_state_follows_sections(hass: HomeAssistant, fake_nexo, free
 async def test_valve_commands(hass: HomeAssistant, fake_nexo) -> None:
     await _setup(hass)
     for service, command in (("open_valve", "PO"), ("close_valve", "PC")):
-        await hass.services.async_call("valve", service, {"entity_id": "valve.nexo_pump"}, blocking=True)
+        await hass.services.async_call(
+            "valve", service, {"entity_id": "valve.nexo_pump"}, blocking=True
+        )
         fake_nexo.trigger_logic.assert_called_with(command)
 
 
@@ -349,7 +359,9 @@ def _count_reads(fake_nexo) -> list[str]:
     return reads
 
 
-async def test_groups_are_polled_at_their_intervals(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_groups_are_polled_at_their_intervals(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass)
     reads = _count_reads(fake_nexo)
     for _ in range(4):
@@ -368,16 +380,22 @@ async def test_groups_are_polled_at_their_intervals(hass: HomeAssistant, fake_ne
     assert reads.count("TMP HALL") == 1
 
 
-async def test_a_tick_reads_the_most_urgent_first(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_a_tick_reads_the_most_urgent_first(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass)
     reads = _count_reads(fake_nexo)
-    await hass.services.async_call("valve", "open_valve", {"entity_id": "valve.nexo_lawn"}, blocking=True)
+    await hass.services.async_call(
+        "valve", "open_valve", {"entity_id": "valve.nexo_lawn"}, blocking=True
+    )
     for _ in range(59):
         await _tick(hass, freezer, 1)
     reads.clear()
     await _tick(hass, freezer, 1)  # 60 s: inputs, outputs and measurements all due
     first = {name: reads.index(name) for name in reads}
-    assert first["KON DOOR"] < first["S2"] < first["TMP HALL"]  # inputs, outputs, measurements
+    assert (
+        first["KON DOOR"] < first["S2"] < first["TMP HALL"]
+    )  # inputs, outputs, measurements
     # alphabetically HUMIDITY would come first; it is a measurement, so it comes last
     assert first["HUMIDITY"] > first["S2"]
 
@@ -389,7 +407,9 @@ async def test_boosted_resources_are_read_before_the_groups(
     reads = _count_reads(fake_nexo)
     for _ in range(4):
         await _tick(hass, freezer, 1)
-    await hass.services.async_call("valve", "open_valve", {"entity_id": "valve.nexo_lawn"}, blocking=True)
+    await hass.services.async_call(
+        "valve", "open_valve", {"entity_id": "valve.nexo_lawn"}, blocking=True
+    )
     reads.clear()
     await _tick(hass, freezer, 1)  # 5 s: inputs due, the valve's sections boosted
     assert reads.index("S1") < reads.index("KON DOOR")
@@ -403,10 +423,14 @@ async def test_intervals_from_options(hass: HomeAssistant, fake_nexo, freezer) -
     assert set(reads) == {"KON DOOR", "KON GATE", "PIR HALL"}
 
 
-async def test_gate_command_boosts_its_reed_switch(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_gate_command_boosts_its_reed_switch(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass)
     reads = _count_reads(fake_nexo)
-    await hass.services.async_call("cover", "open_cover", {"entity_id": "cover.nexo_garage"}, blocking=True)
+    await hass.services.async_call(
+        "cover", "open_cover", {"entity_id": "cover.nexo_garage"}, blocking=True
+    )
     reads.clear()
     for _ in range(3):
         await _tick(hass, freezer, 1)
@@ -420,10 +444,14 @@ async def test_gate_command_boosts_its_reed_switch(hass: HomeAssistant, fake_nex
     assert reads.count("KON DOOR") <= 1  # back to the inputs' interval
 
 
-async def test_valve_command_boosts_its_sections(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_valve_command_boosts_its_sections(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass)
     reads = _count_reads(fake_nexo)
-    await hass.services.async_call("valve", "open_valve", {"entity_id": "valve.nexo_lawn"}, blocking=True)
+    await hass.services.async_call(
+        "valve", "open_valve", {"entity_id": "valve.nexo_lawn"}, blocking=True
+    )
     reads.clear()
     for _ in range(3):
         await _tick(hass, freezer, 1)
@@ -431,8 +459,9 @@ async def test_valve_command_boosts_its_sections(hass: HomeAssistant, fake_nexo,
     assert reads.count("ZG") == 3
 
 
-async def test_a_tick_without_reads_keeps_the_failure(hass: HomeAssistant, fake_nexo, freezer) -> None:
-    from custom_components.nexo.nexo_client import NexoConnectionError
+async def test_a_tick_without_reads_keeps_the_failure(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
 
     await _setup(hass)
     entity_id = "binary_sensor.nexo_connection_to_central_unit"
@@ -456,8 +485,16 @@ async def test_analog_input_raw_by_default(hass: HomeAssistant, fake_nexo) -> No
     assert "device_class" not in state.attributes
 
 
-async def test_analog_input_kind_and_offset(hass: HomeAssistant, fake_nexo, freezer) -> None:
-    await _setup(hass, {**OPTIONS, "analog_settings": {"HUMIDITY": {"kind": "humidity", "offset": -3}}})
+async def test_analog_input_kind_and_offset(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
+    await _setup(
+        hass,
+        {
+            **OPTIONS,
+            "analog_settings": {"HUMIDITY": {"kind": "humidity", "offset": -3}},
+        },
+    )
     state = hass.states.get("sensor.nexo_humidity")
     assert state.state == "52"
     assert state.attributes["unit_of_measurement"] == "%"
@@ -469,7 +506,10 @@ async def test_analog_input_kind_and_offset(hass: HomeAssistant, fake_nexo, free
 
 async def test_analog_percent_clamps_high(hass: HomeAssistant, fake_nexo) -> None:
     fake_nexo.states["HUMIDITY"] = 95
-    await _setup(hass, {**OPTIONS, "analog_settings": {"HUMIDITY": {"kind": "percent", "offset": 10}}})
+    await _setup(
+        hass,
+        {**OPTIONS, "analog_settings": {"HUMIDITY": {"kind": "percent", "offset": 10}}},
+    )
     state = hass.states.get("sensor.nexo_humidity")
     assert state.state == "100"
     assert "device_class" not in state.attributes
@@ -486,11 +526,14 @@ async def test_output_read_as_sensor(hass: HomeAssistant, fake_nexo, freezer) ->
     assert hass.states.get(entity_id).state == "on"
 
 
-async def test_deselected_output_sensor_is_removed(hass: HomeAssistant, fake_nexo) -> None:
+async def test_deselected_output_sensor_is_removed(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     entry = await _setup(hass, {**OPTIONS, "output_sensors": ["S7"]})
     assert hass.states.get("binary_sensor.nexo_s7")
-    hass.config_entries.async_update_entry(entry, options={**OPTIONS, "output_sensors": []})
+    hass.config_entries.async_update_entry(
+        entry, options={**OPTIONS, "output_sensors": []}
+    )
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert er.async_get(hass).async_get("binary_sensor.nexo_s7") is None
-

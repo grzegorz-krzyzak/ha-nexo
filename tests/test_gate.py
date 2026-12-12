@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import copy
 
-import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
+import pytest
 
 from custom_components.nexo.nexo_client import ImportTypes, NexoError
 
@@ -36,11 +36,17 @@ def _options(**sensors: str | None) -> dict:
 def gate(fake_nexo):
     fake_nexo.states[RUN] = 101
     fake_nexo.states[OPEN] = 102
-    fake_nexo.listing[ImportTypes.SENSOR] = [*fake_nexo.listing[ImportTypes.SENSOR], RUN, OPEN]
+    fake_nexo.listing[ImportTypes.SENSOR] = [
+        *fake_nexo.listing[ImportTypes.SENSOR],
+        RUN,
+        OPEN,
+    ]
     return fake_nexo
 
 
-async def _read(hass: HomeAssistant, freezer, nexo, reed: int, run: int, opened: int = 102) -> str:
+async def _read(
+    hass: HomeAssistant, freezer, nexo, reed: int, run: int, opened: int = 102
+) -> str:
     """Set what the central unit reads, let the inputs group poll, return the state."""
     nexo.states[REED], nexo.states[RUN], nexo.states[OPEN] = reed, run, opened
     await _tick(hass, freezer, 5)
@@ -59,7 +65,9 @@ async def test_open_run(hass: HomeAssistant, gate, freezer) -> None:
     assert await _read(hass, freezer, gate, 102, 101) == "open"
 
 
-async def test_open_run_seen_before_the_reed_switch(hass: HomeAssistant, gate, freezer) -> None:
+async def test_open_run_seen_before_the_reed_switch(
+    hass: HomeAssistant, gate, freezer
+) -> None:
     await _setup(hass, _options())
     assert await _read(hass, freezer, gate, 101, 102) == "opening"
     assert await _read(hass, freezer, gate, 102, 102) == "opening"
@@ -75,7 +83,9 @@ async def test_close_run(hass: HomeAssistant, gate, freezer) -> None:
     assert await _read(hass, freezer, gate, 101, 101) == "closed"
 
 
-async def test_after_a_full_open_the_next_run_closes(hass: HomeAssistant, gate, freezer) -> None:
+async def test_after_a_full_open_the_next_run_closes(
+    hass: HomeAssistant, gate, freezer
+) -> None:
     await _setup(hass, _options())
     assert await _read(hass, freezer, gate, 102, 102) == "opening"
     assert await _read(hass, freezer, gate, 102, 101) == "open"
@@ -100,7 +110,9 @@ async def test_missed_stop_between_runs(hass: HomeAssistant, gate, freezer) -> N
 
 
 @pytest.mark.parametrize(("reed", "state"), [(101, "closed"), (102, "open")])
-async def test_start_not_seen(hass: HomeAssistant, gate, freezer, reed: int, state: str) -> None:
+async def test_start_not_seen(
+    hass: HomeAssistant, gate, freezer, reed: int, state: str
+) -> None:
     """Home Assistant started while the gate runs: no direction is guessed."""
     gate.states[REED], gate.states[RUN] = reed, 102
     await _setup(hass, _options())
@@ -108,7 +120,9 @@ async def test_start_not_seen(hass: HomeAssistant, gate, freezer, reed: int, sta
     assert await _read(hass, freezer, gate, 102, 102) == "open"
 
 
-async def test_unread_run_sensor_keeps_the_direction(hass: HomeAssistant, gate, freezer) -> None:
+async def test_unread_run_sensor_keeps_the_direction(
+    hass: HomeAssistant, gate, freezer
+) -> None:
     await _setup(hass, _options())
     assert await _read(hass, freezer, gate, 102, 102) == "opening"
     gate.states.pop(RUN)
@@ -116,7 +130,9 @@ async def test_unread_run_sensor_keeps_the_direction(hass: HomeAssistant, gate, 
     assert await _read(hass, freezer, gate, 102, 102) == "opening"
 
 
-async def test_without_run_sensor_no_direction(hass: HomeAssistant, gate, freezer) -> None:
+async def test_without_run_sensor_no_direction(
+    hass: HomeAssistant, gate, freezer
+) -> None:
     await _setup(hass)
     assert await _read(hass, freezer, gate, 102, 102) == "open"
 
@@ -143,7 +159,9 @@ async def test_open_sensor_stopped_part_way_has_no_direction(
     assert await _read(hass, freezer, gate, 102, 102) == "open"
 
 
-async def test_reaching_open_while_taken_for_closing(hass: HomeAssistant, gate, freezer) -> None:
+async def test_reaching_open_while_taken_for_closing(
+    hass: HomeAssistant, gate, freezer
+) -> None:
     gate.states[REED], gate.states[OPEN] = 102, 101
     await _setup(hass, _options(open_sensor=OPEN))
     assert await _read(hass, freezer, gate, 102, 102, opened=102) == "closing"
@@ -183,8 +201,12 @@ async def test_commands_without_conditions(
 async def test_command_not_accepted(hass: HomeAssistant, gate) -> None:
     await _setup(hass, _options())
     gate.trigger_logic.side_effect = NexoError("no answer")
-    with pytest.raises(HomeAssistantError, match="Entry gate was not opened: no answer"):
-        await hass.services.async_call("cover", "open_cover", {"entity_id": GATE}, blocking=True)
+    with pytest.raises(
+        HomeAssistantError, match="Entry gate was not opened: no answer"
+    ):
+        await hass.services.async_call(
+            "cover", "open_cover", {"entity_id": GATE}, blocking=True
+        )
 
 
 async def test_both_commands_always_usable(hass: HomeAssistant, gate) -> None:
@@ -196,7 +218,9 @@ async def test_sensors_polled_and_boosted(hass: HomeAssistant, gate) -> None:
     entry = await _setup(hass, _options(open_sensor=OPEN))
     coordinator = entry.runtime_data.coordinator
     assert {REED, RUN, OPEN} <= set(coordinator.resources)
-    await hass.services.async_call("cover", "close_cover", {"entity_id": GATE}, blocking=True)
+    await hass.services.async_call(
+        "cover", "close_cover", {"entity_id": GATE}, blocking=True
+    )
     assert {REED, RUN, OPEN} <= set(coordinator._boosted)
 
 
@@ -206,13 +230,22 @@ async def test_sensors_polled_and_boosted(hass: HomeAssistant, gate) -> None:
 async def test_options_sensors_must_differ(hass: HomeAssistant, gate) -> None:
     entry = await _setup(hass, _options())
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
-    await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "logic"})
-    await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "covers"})
-    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "cover_0"})
+    await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": "logic"}
+    )
+    await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": "covers"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": "cover_0"}
+    )
     assert result["type"] is FlowResultType.FORM
     form = {
-        "name": "Entry gate", "device_class": "gate", "open_command": "GO",
-        "close_command": "GC", "reed_sensor": REED,
+        "name": "Entry gate",
+        "device_class": "gate",
+        "open_command": "GO",
+        "close_command": "GC",
+        "reed_sensor": REED,
     }
     result = await hass.config_entries.options.async_configure(
         flow_id, {**form, "run_sensor": REED}

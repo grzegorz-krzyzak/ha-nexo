@@ -513,8 +513,8 @@ unit.
 
 ## Tests
 
-Run on every push (GitHub Actions): Home Assistant's validation (hassfest), HACS's check and the tests on the
-minimum Home Assistant (`hacs.json`) and the current one. Locally, in a Python 3.14 virtual environment:
+Run on every push (GitHub Actions): ruff (lint and format, `pyproject.toml`), mypy, Home Assistant's validation
+(hassfest), HACS's check and the tests on the minimum Home Assistant (`hacs.json`) and the current one. Locally, in a Python 3.14 virtual environment:
 
 ```
 pip install pytest-homeassistant==2026.12.2 pytest-cov

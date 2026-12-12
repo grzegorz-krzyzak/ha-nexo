@@ -8,8 +8,6 @@ import logging
 from typing import Any
 import uuid
 
-import voluptuous as vol
-
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryState,
@@ -31,6 +29,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+import voluptuous as vol
 
 from . import weather
 from .const import (
@@ -42,31 +41,29 @@ from .const import (
     BLIND_CLASSES,
     BLIND_DEFAULT_CLASS,
     COVER_CLOSE_COMMAND,
+    COVER_CLOSED_SENSOR,
     COVER_DEVICE_CLASS,
     COVER_OPEN_COMMAND,
-    COVER_CLOSED_SENSOR,
     COVER_OPEN_SENSOR,
     COVER_RUN_SENSOR,
     COVER_SENSORS,
-    DEFAULT_PORT,
     DEFAULT_INTERVAL_INPUTS,
     DEFAULT_INTERVAL_LIGHTS,
     DEFAULT_INTERVAL_MEASUREMENTS,
     DEFAULT_INTERVAL_OUTPUTS,
+    DEFAULT_PORT,
     DOMAIN,
     ITEM_COMMAND,
     ITEM_ID,
     ITEM_NAME,
-    MAX_ITEMS,
-    MAX_LOGIC_COMMAND,
     LEGACY_OPT_SCAN_INTERVAL,
     MAX_INTERVAL,
+    MAX_ITEMS,
+    MAX_LOGIC_COMMAND,
     MIN_INTERVAL,
     OPT_ANALOG_OUTPUTS,
     OPT_ANALOG_SENSORS,
     OPT_ANALOG_SETTINGS,
-    OPT_OUTPUT_SENSORS,
-    OPT_PARTITIONS,
     OPT_BINARY_SENSORS,
     OPT_BLIND_CLASSES,
     OPT_BLINDS,
@@ -79,6 +76,8 @@ from .const import (
     OPT_INTERVAL_MEASUREMENTS,
     OPT_INTERVAL_OUTPUTS,
     OPT_LIGHTS,
+    OPT_OUTPUT_SENSORS,
+    OPT_PARTITIONS,
     OPT_SWITCHES,
     OPT_THERMOMETERS,
     OPT_THERMOSTATS,
@@ -161,11 +160,20 @@ NONE = "—"
 
 # Ticked, a list to pick from comes back with everything selected
 SELECT_ALL = "select_all"
-MENU_STEPS = {"connected": "menu", "not_answering": "menu_offline", "unsaved": "menu_unsaved"}
+MENU_STEPS = {
+    "connected": "menu",
+    "not_answering": "menu_offline",
+    "unsaved": "menu_unsaved",
+}
 ALERT_TYPES = {"connected": "success", "not_answering": "warning", "unsaved": "info"}
 # The types whose names the role fields (lights, switches, read only, never
 # offered, blinds) and the never-offered filter hold
-ROLE_TYPES = (ImportTypes.LIGHT, ImportTypes.OUTPUT, ImportTypes.DIMMER, ImportTypes.BLIND)
+ROLE_TYPES = (
+    ImportTypes.LIGHT,
+    ImportTypes.OUTPUT,
+    ImportTypes.DIMMER,
+    ImportTypes.BLIND,
+)
 # The menu items with a "don't offer" field, with their type and the fields
 # counted next to them. Switches and "don't offer" hold names of several
 # types, so each item counts by its own list - the one the name check reads
@@ -187,7 +195,9 @@ def _check_login(host: str, port: int, password: str) -> None:
         client.disconnect()
 
 
-async def _validate(hass: HomeAssistant, host: str, port: int, password: str) -> dict[str, str]:
+async def _validate(
+    hass: HomeAssistant, host: str, port: int, password: str
+) -> dict[str, str]:
     try:
         await hass.async_add_executor_job(_check_login, host, port, password)
     except NexoAuthError:
@@ -197,7 +207,9 @@ async def _validate(hass: HomeAssistant, host: str, port: int, password: str) ->
     return {}
 
 
-def _connection_from_input(entry: ConfigEntry, user_input: dict[str, Any]) -> dict[str, Any]:
+def _connection_from_input(
+    entry: ConfigEntry, user_input: dict[str, Any]
+) -> dict[str, Any]:
     return {
         CONF_HOST: user_input[CONF_HOST].strip(),
         CONF_PORT: int(user_input[CONF_PORT]),
@@ -251,7 +263,10 @@ def _pick_one(names: list[str]) -> SelectSelector:
     # search box; anything typed is checked against the list on submit.
     return SelectSelector(
         SelectSelectorConfig(
-            options=names, sort=True, custom_value=True, mode=SelectSelectorMode.DROPDOWN
+            options=names,
+            sort=True,
+            custom_value=True,
+            mode=SelectSelectorMode.DROPDOWN,
         )
     )
 
@@ -267,7 +282,7 @@ def _sections_summary(sections: list[str]) -> str:
         candidate = first.rsplit(" ", 1)[0] + " "
         if all(s.startswith(candidate) for s in sections):
             prefix = candidate
-    rest = [s[len(prefix):] for s in sections]
+    rest = [s[len(prefix) :] for s in sections]
     joined = f"{rest[0]} … {rest[-1]}" if len(rest) > 2 else ", ".join(rest)
     return prefix + joined
 
@@ -368,11 +383,15 @@ class NexoConfigFlow(ConfigFlow, domain=DOMAIN):
         }
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=self.add_suggested_values_to_schema(CONNECTION_SCHEMA, suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                CONNECTION_SCHEMA, suggested
+            ),
             errors=errors,
         )
 
-    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -471,9 +490,21 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             # connection and settings in the order of the Polish names, as
             # NexoVision words them; one order serves every language
             menu_options=[
-                "connection", "sensors", "logic", "lights", "partitions", "blinds", "weather",
-                "dimmers", "thermometers", "thermostats", "analog", "outputs", "analog_outputs",
-                "settings", "save",
+                "connection",
+                "sensors",
+                "logic",
+                "lights",
+                "partitions",
+                "blinds",
+                "weather",
+                "dimmers",
+                "thermometers",
+                "thermostats",
+                "analog",
+                "outputs",
+                "analog_outputs",
+                "settings",
+                "save",
             ],
             description_placeholders={
                 "address": f"{connection[CONF_HOST]}:{connection.get(CONF_PORT, DEFAULT_PORT)}",
@@ -485,13 +516,18 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                 OPT_OUTPUT_SENSORS: str(len(options.get(OPT_OUTPUT_SENSORS, []))),
                 OPT_THERMOSTATS: str(len(options.get(OPT_THERMOSTATS, []))),
                 "logic_items": str(
-                    sum(len(options.get(k, [])) for k in (OPT_COVERS, OPT_BUTTONS, OPT_VALVES))
+                    sum(
+                        len(options.get(k, []))
+                        for k in (OPT_COVERS, OPT_BUTTONS, OPT_VALVES)
+                    )
                 ),
                 OPT_ANALOG_OUTPUTS: str(len(options.get(OPT_ANALOG_OUTPUTS, []))),
                 OPT_PARTITIONS: str(len(options.get(OPT_PARTITIONS, []))),
                 OPT_BLINDS: str(len(options.get(OPT_BLINDS, []))),
                 **_role_counts(
-                    options, self.config_entry.runtime_data.hub.cached_resources, self._in_use()
+                    options,
+                    self.config_entry.runtime_data.hub.cached_resources,
+                    self._in_use(),
                 ),
                 **{
                     key: str(len(options.get(key, [])))
@@ -499,7 +535,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                 },
                 OPT_COVERS: ", ".join(i[ITEM_NAME] for i in options.get(OPT_COVERS, []))
                 or NONE,
-                OPT_BUTTONS: ", ".join(i[ITEM_NAME] for i in options.get(OPT_BUTTONS, []))
+                OPT_BUTTONS: ", ".join(
+                    i[ITEM_NAME] for i in options.get(OPT_BUTTONS, [])
+                )
                 or NONE,
                 OPT_VALVES: ", ".join(i[ITEM_NAME] for i in options.get(OPT_VALVES, []))
                 or NONE,
@@ -582,7 +620,11 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             placeholders.update(_analog_placeholders(i, settings.get(name, {})))
         return self.async_show_menu(
             step_id="analog",
-            menu_options=["analog_pick", *(f"analog_{i}" for i in range(len(names))), "back"],
+            menu_options=[
+                "analog_pick",
+                *(f"analog_{i}" for i in range(len(names))),
+                "back",
+            ],
             description_placeholders=placeholders,
         )
 
@@ -703,7 +745,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         }
         return self.async_show_form(
             step_id="connection",
-            data_schema=self.add_suggested_values_to_schema(CONNECTION_SCHEMA, suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                CONNECTION_SCHEMA, suggested
+            ),
             errors=errors,
         )
 
@@ -740,7 +784,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         if selected is None:
             selected = [n for n in self._options.get(key, []) if n in names]
-        fields: dict[Any, Any] = {vol.Optional(key, default=selected): _pick_many(names)}
+        fields: dict[Any, Any] = {
+            vol.Optional(key, default=selected): _pick_many(names)
+        }
         if offer_all:
             fields[vol.Optional(SELECT_ALL, default=False)] = BooleanSelector()
         return self.async_show_form(step_id=step_id, data_schema=vol.Schema(fields))
@@ -757,7 +803,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         nothing is saved until the list itself is submitted."""
         if user_input is not None:
             if user_input.get(SELECT_ALL):
-                return self._pick_form(step_id, key, names, offer_all=True, selected=names)
+                return self._pick_form(
+                    step_id, key, names, offer_all=True, selected=names
+                )
             self._options[key] = user_input.get(key, [])
             return await self.async_step_menu()
         return self._pick_form(step_id, key, names, offer_all=True)
@@ -811,7 +859,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                 # role it is used in (an output read as a sensor and also never
                 # offered, as before 0.11.1, stays read only)
                 values[key] = [
-                    n for n in self._options.get(key, []) if n in mine and n not in later
+                    n
+                    for n in self._options.get(key, [])
+                    if n in mine and n not in later
                 ]
                 later |= set(values[key])
             return self._roles_form(step_id, names, {k: values[k] for k in keys})
@@ -824,8 +874,11 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         for key in keys:
             if clash := next((n for n in values[key] if n in seen), None):
                 return self._roles_form(
-                    step_id, names, values,
-                    errors={"base": "role_conflict"}, placeholders={"resource": clash},
+                    step_id,
+                    names,
+                    values,
+                    errors={"base": "role_conflict"},
+                    placeholders={"resource": clash},
                 )
             seen |= set(values[key])
         # Only here, on a save from the menu, never at setup: a name the
@@ -871,7 +924,10 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         in_use = self._in_use()
         names = [n for n in names if n not in in_use]
         return await self._roles_step(
-            "outputs", names, [OPT_EXCLUDED, OPT_OUTPUT_SENSORS, OPT_SWITCHES], user_input
+            "outputs",
+            names,
+            [OPT_EXCLUDED, OPT_OUTPUT_SENSORS, OPT_SWITCHES],
+            user_input,
         )
 
     async def async_step_dimmers(
@@ -890,7 +946,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             names = await self._resources(ImportTypes.THERMOMETER)
         except NexoError as err:
             return self._cannot_list(err)
-        return await self._pick_step("thermometers", OPT_THERMOMETERS, names, user_input)
+        return await self._pick_step(
+            "thermometers", OPT_THERMOMETERS, names, user_input
+        )
 
     # ------------------------------------------------------------- partitions
 
@@ -911,11 +969,17 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                 for item in self._options.get(OPT_PARTITIONS, [])
             }
             self._options[OPT_PARTITIONS] = [
-                {PARTITION_NAME: name, PARTITION_MODE: modes.get(name, PARTITION_DEFAULT_MODE)}
+                {
+                    PARTITION_NAME: name,
+                    PARTITION_MODE: modes.get(name, PARTITION_DEFAULT_MODE),
+                }
                 for name in user_input.get(OPT_PARTITIONS, [])
                 if name in names
             ]
-            if any(item[PARTITION_NAME] in regular for item in self._options[OPT_PARTITIONS]):
+            if any(
+                item[PARTITION_NAME] in regular
+                for item in self._options[OPT_PARTITIONS]
+            ):
                 return await self.async_step_partitions_mode()
             return await self.async_step_menu()
         selected = [
@@ -940,7 +1004,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         except NexoError as err:
             return self._cannot_list(err)
         items = [
-            i for i in self._options.get(OPT_PARTITIONS, []) if i[PARTITION_NAME] in regular
+            i
+            for i in self._options.get(OPT_PARTITIONS, [])
+            if i[PARTITION_NAME] in regular
         ]
         if user_input is not None:
             for item in items:
@@ -979,7 +1045,10 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         except NexoError as err:
             return self._cannot_list(err)
         return await self._roles_step(
-            "blinds", names, [OPT_EXCLUDED, OPT_BLINDS], user_input,
+            "blinds",
+            names,
+            [OPT_EXCLUDED, OPT_BLINDS],
+            user_input,
             after=self.async_step_blinds_class,
         )
 
@@ -1010,7 +1079,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             step_id="blinds_class",
             data_schema=vol.Schema(
                 {
-                    vol.Required(name, default=old.get(name, BLIND_DEFAULT_CLASS)): device_class
+                    vol.Required(
+                        name, default=old.get(name, BLIND_DEFAULT_CLASS)
+                    ): device_class
                     for name in blinds
                 }
             ),
@@ -1070,7 +1141,11 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="thermostats",
             data_schema=vol.Schema(
-                {vol.Optional(OPT_THERMOSTATS, default=selected): _pick_many(sorted(available))}
+                {
+                    vol.Optional(OPT_THERMOSTATS, default=selected): _pick_many(
+                        sorted(available)
+                    )
+                }
             ),
         )
 
@@ -1083,7 +1158,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         items = self._options.get(OPT_THERMOSTATS, [])
         if user_input is not None:
             for item in items:
-                item[THERMOSTAT_DIRECTION] = user_input.get(item[THERMOSTAT_NAME], THERMOSTAT_HEAT)
+                item[THERMOSTAT_DIRECTION] = user_input.get(
+                    item[THERMOSTAT_NAME], THERMOSTAT_HEAT
+                )
             return await self.async_step_menu()
         direction = SelectSelector(
             SelectSelectorConfig(
@@ -1125,7 +1202,11 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="analog_outputs",
             data_schema=vol.Schema(
-                {vol.Optional(OPT_ANALOG_OUTPUTS, default=selected): _pick_many(sorted(names))}
+                {
+                    vol.Optional(OPT_ANALOG_OUTPUTS, default=selected): _pick_many(
+                        sorted(names)
+                    )
+                }
             ),
         )
 
@@ -1150,7 +1231,8 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         if not present:
             # Nothing to import: the form only says so, and goes back
             return self.async_show_form(
-                step_id="weather", data_schema=vol.Schema({}),
+                step_id="weather",
+                data_schema=vol.Schema({}),
                 errors={"base": "no_weather_station"},
             )
         return self.async_show_form(
@@ -1257,13 +1339,16 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         }
         if index is not None:
             fields[vol.Optional("delete", default=False)] = BooleanSelector()
+        suggested: dict[str, Any] | None
         if user_input is not None:
             suggested = user_input
         else:
             suggested = covers[index] if index is not None else None
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(fields), suggested
+            ),
             errors=errors,
         )
 
@@ -1297,7 +1382,10 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         valves = self._options.setdefault(OPT_VALVES, [])
         # Excluded outputs are not offered, except the ones this valve uses
         current = valves[index] if index is not None else {}
-        used = [*current.get(VALVE_SECTIONS, []), *filter(None, [current.get(VALVE_MAIN)])]
+        used = [
+            *current.get(VALVE_SECTIONS, []),
+            *filter(None, [current.get(VALVE_MAIN)]),
+        ]
         outputs = self._pickable(outputs, keep=used)
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -1340,13 +1428,16 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         }
         if index is not None:
             fields[vol.Optional("delete", default=False)] = BooleanSelector()
+        suggested: dict[str, Any] | None
         if user_input is not None:
             suggested = user_input
         else:
             suggested = valves[index] if index is not None else None
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(fields), suggested
+            ),
             errors=errors,
         )
 
@@ -1394,13 +1485,16 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         }
         if index is not None:
             fields[vol.Optional("delete", default=False)] = BooleanSelector()
+        suggested: dict[str, Any] | None
         if user_input is not None:
             suggested = user_input
         else:
             suggested = buttons[index] if index is not None else None
         return self.async_show_form(
             step_id=step_id,
-            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested),
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(fields), suggested
+            ),
             errors=errors,
         )
 
@@ -1417,7 +1511,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
 
         schema = vol.Schema(
             {
-                vol.Required(key, default=self._options.get(key, default)): NumberSelector(
+                vol.Required(
+                    key, default=self._options.get(key, default)
+                ): NumberSelector(
                     NumberSelectorConfig(
                         min=MIN_INTERVAL,
                         max=MAX_INTERVAL,
@@ -1450,4 +1546,6 @@ def _edit_step(kind: str, index: int) -> _Step:
 
 for _index in range(MAX_ITEMS):
     for _kind in ("cover", "valve", "button", "analog"):
-        setattr(NexoOptionsFlow, f"async_step_{_kind}_{_index}", _edit_step(_kind, _index))
+        setattr(
+            NexoOptionsFlow, f"async_step_{_kind}_{_index}", _edit_step(_kind, _index)
+        )

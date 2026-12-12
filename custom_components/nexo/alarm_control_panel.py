@@ -30,13 +30,21 @@ from .nexo_client import ImportTypes, NexoClient, NexoCommandError, NexoError
 
 # The Home Assistant label of "armed" -> the feature that offers it
 MODES = {
-    "armed_away": (AlarmControlPanelState.ARMED_AWAY, AlarmControlPanelEntityFeature.ARM_AWAY),
-    "armed_home": (AlarmControlPanelState.ARMED_HOME, AlarmControlPanelEntityFeature.ARM_HOME),
+    "armed_away": (
+        AlarmControlPanelState.ARMED_AWAY,
+        AlarmControlPanelEntityFeature.ARM_AWAY,
+    ),
+    "armed_home": (
+        AlarmControlPanelState.ARMED_HOME,
+        AlarmControlPanelEntityFeature.ARM_HOME,
+    ),
     "armed_night": (
-        AlarmControlPanelState.ARMED_NIGHT, AlarmControlPanelEntityFeature.ARM_NIGHT
+        AlarmControlPanelState.ARMED_NIGHT,
+        AlarmControlPanelEntityFeature.ARM_NIGHT,
     ),
     "armed_vacation": (
-        AlarmControlPanelState.ARMED_VACATION, AlarmControlPanelEntityFeature.ARM_VACATION
+        AlarmControlPanelState.ARMED_VACATION,
+        AlarmControlPanelEntityFeature.ARM_VACATION,
     ),
 }
 
@@ -124,12 +132,14 @@ class NexoPartition(NexoResourceEntity, AlarmControlPanelEntity):
     async def _async_command(self, action: str, code: str | None) -> None:
         if self._read_only:
             raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="partition_read_only",
+                translation_domain=DOMAIN,
+                translation_key="partition_read_only",
                 translation_placeholders={"partition": self.resource},
             )
         if not code:
             raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="code_required",
+                translation_domain=DOMAIN,
+                translation_key="code_required",
                 translation_placeholders={"partition": self.resource},
             )
         hub = self.coordinator.hub
@@ -142,17 +152,23 @@ class NexoPartition(NexoResourceEntity, AlarmControlPanelEntity):
                     EVENT_WRONG_CODE, {"partition": self.resource, "action": action}
                 )
                 raise HomeAssistantError(
-                    translation_domain=DOMAIN, translation_key="wrong_code",
+                    translation_domain=DOMAIN,
+                    translation_key="wrong_code",
                     translation_placeholders={"partition": self.resource},
                 ) from err
             raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="partition_refused",
+                translation_domain=DOMAIN,
+                translation_key="partition_refused",
                 # The central unit's words only - the command is in the log
-                translation_placeholders={"partition": self.resource, "reply": err.reply or str(err)},
+                translation_placeholders={
+                    "partition": self.resource,
+                    "reply": err.reply or str(err),
+                },
             ) from err
         except NexoError as err:
             raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="partition_not_confirmed",
+                translation_domain=DOMAIN,
+                translation_key="partition_not_confirmed",
                 translation_placeholders={"partition": self.resource},
             ) from err
         finally:

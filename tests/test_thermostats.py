@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
+import pytest
 
+from custom_components.nexo.climate import NexoThermostat
 from custom_components.nexo.nexo_client import (
     NexoClient,
     NexoCommandError,
@@ -32,11 +33,19 @@ HALL, GARAGE = "climate.nexo_trs_hall", "climate.nexo_trs_garage"
 def test_the_thermostat_uses_the_native_names() -> None:
     """Home Assistant 2026.11 renamed the temperatures to native_* and drops the old names in 2027.11 (a
     warning in the log until then) - the class defines none of them."""
-    from custom_components.nexo.climate import NexoThermostat
 
-    old = ("current_temperature", "target_temperature", "_attr_temperature_unit", "temperature_unit")
+    old = (
+        "current_temperature",
+        "target_temperature",
+        "_attr_temperature_unit",
+        "temperature_unit",
+    )
     assert not [name for name in old if name in vars(NexoThermostat)]
-    new = ("native_current_temperature", "native_target_temperature", "_attr_native_temperature_unit")
+    new = (
+        "native_current_temperature",
+        "native_target_temperature",
+        "_attr_native_temperature_unit",
+    )
     assert all(name in vars(NexoThermostat) for name in new)
 
 
@@ -51,7 +60,9 @@ async def test_states_come_from_reads(hass: HomeAssistant, fake_nexo) -> None:
     await _setup(hass, THERMOSTATS)
     hall = hass.states.get(HALL)
     assert hall.state == "heat"  # no direction stored: heating, as in the central unit
-    assert hall.attributes["hvac_action"] == "idle"  # 23.3 is above 21: output on, warm enough
+    assert (
+        hall.attributes["hvac_action"] == "idle"
+    )  # 23.3 is above 21: output on, warm enough
     assert hall.attributes["temperature"] == 21.0
     assert hall.attributes["current_temperature"] == 23.3
     assert (hall.attributes["min_temp"], hall.attributes["max_temp"]) == (15, 30)
@@ -63,10 +74,15 @@ async def test_states_come_from_reads(hass: HomeAssistant, fake_nexo) -> None:
     assert garage.attributes["min_temp"] == 10
 
 
-async def test_threshold_is_set_and_read_back(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_threshold_is_set_and_read_back(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass, THERMOSTATS)
     await hass.services.async_call(
-        "climate", "set_temperature", {"entity_id": HALL, "temperature": 24.6}, blocking=True
+        "climate",
+        "set_temperature",
+        {"entity_id": HALL, "temperature": 24.6},
+        blocking=True,
     )
     # in tenths, one command, as NexoVision does; the thermostat stays on
     fake_nexo.write_thermostat.assert_called_once_with("TRS HALL", 24.6, True)
@@ -77,7 +93,9 @@ async def test_threshold_is_set_and_read_back(hass: HomeAssistant, fake_nexo, fr
     assert hall.attributes["hvac_action"] == "heating"  # 23.3 is below 25: output off
 
 
-async def test_threshold_in_tenths_is_shown_as_read(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_threshold_in_tenths_is_shown_as_read(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     """NexoVision can set 18.2; Home Assistant must not round it to 18."""
     await _setup(hass, THERMOSTATS)
     fake_nexo.states["TRS HALL"] = 182 << 16 | 0x0101
@@ -92,7 +110,10 @@ async def test_threshold_keeps_an_off_thermostat_off(
     thermostat's active flag off, in the same command - never on, even briefly."""
     await _setup(hass, THERMOSTATS)
     await hass.services.async_call(
-        "climate", "set_temperature", {"entity_id": GARAGE, "temperature": 12.5}, blocking=True
+        "climate",
+        "set_temperature",
+        {"entity_id": GARAGE, "temperature": 12.5},
+        blocking=True,
     )
     fake_nexo.write_thermostat.assert_called_once_with("TRS GARAGE", 12.5, False)
     fake_nexo.thermostat_on.assert_not_called()
@@ -108,8 +129,10 @@ async def test_threshold_with_a_mode_is_one_command(
 ) -> None:
     await _setup(hass, THERMOSTATS)
     await hass.services.async_call(
-        "climate", "set_temperature",
-        {"entity_id": GARAGE, "temperature": 21, "hvac_mode": "heat"}, blocking=True,
+        "climate",
+        "set_temperature",
+        {"entity_id": GARAGE, "temperature": 21, "hvac_mode": "heat"},
+        blocking=True,
     )
     fake_nexo.write_thermostat.assert_called_once_with("TRS GARAGE", 21.0, True)
     fake_nexo.thermostat_on.assert_not_called()
@@ -117,33 +140,50 @@ async def test_threshold_with_a_mode_is_one_command(
     assert hass.states.get(GARAGE).state == "heat"
 
 
-async def test_mode_switches_the_thermostat(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_mode_switches_the_thermostat(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass, THERMOSTATS)
     await hass.services.async_call(
-        "climate", "set_hvac_mode", {"entity_id": GARAGE, "hvac_mode": "heat"}, blocking=True
+        "climate",
+        "set_hvac_mode",
+        {"entity_id": GARAGE, "hvac_mode": "heat"},
+        blocking=True,
     )
     fake_nexo.thermostat_on.assert_called_once_with("TRS GARAGE")
-    await hass.services.async_call("climate", "turn_off", {"entity_id": HALL}, blocking=True)
+    await hass.services.async_call(
+        "climate", "turn_off", {"entity_id": HALL}, blocking=True
+    )
     fake_nexo.thermostat_off.assert_called_once_with("TRS HALL")
     await _tick(hass, freezer, 1)
     assert hass.states.get(GARAGE).state == "heat"
-    assert hass.states.get(GARAGE).attributes["hvac_action"] == "heating"  # -2.0 below 30
+    assert (
+        hass.states.get(GARAGE).attributes["hvac_action"] == "heating"
+    )  # -2.0 below 30
     assert hass.states.get(HALL).state == "off"
 
 
 async def test_a_cooling_thermostat(hass: HomeAssistant, fake_nexo, freezer) -> None:
     """Negative hysteresis in the central unit: set to cool in the options."""
-    options = {**THERMOSTATS, "thermostats": [
-        {**THERMOSTATS["thermostats"][1], "direction": "cool"},
-    ]}
+    options = {
+        **THERMOSTATS,
+        "thermostats": [
+            {**THERMOSTATS["thermostats"][1], "direction": "cool"},
+        ],
+    }
     await _setup(hass, options)
     assert hass.states.get(GARAGE).attributes["hvac_modes"] == ["cool", "off"]
     # Home Assistant itself refuses a mode the entity does not offer
     with pytest.raises(HomeAssistantError, match="not valid"):
         await hass.services.async_call(
-            "climate", "set_hvac_mode", {"entity_id": GARAGE, "hvac_mode": "heat"}, blocking=True
+            "climate",
+            "set_hvac_mode",
+            {"entity_id": GARAGE, "hvac_mode": "heat"},
+            blocking=True,
         )
-    await hass.services.async_call("climate", "turn_on", {"entity_id": GARAGE}, blocking=True)
+    await hass.services.async_call(
+        "climate", "turn_on", {"entity_id": GARAGE}, blocking=True
+    )
     fake_nexo.thermostat_on.assert_called_once_with("TRS GARAGE")
     await _tick(hass, freezer, 1)
     garage = hass.states.get(GARAGE)
@@ -158,13 +198,18 @@ async def test_refusal_is_an_error_and_changes_nothing(
     fake_nexo.write_thermostat.side_effect = NexoCommandError("Nieznany obiekt")
     with pytest.raises(HomeAssistantError, match="did not accept"):
         await hass.services.async_call(
-            "climate", "set_temperature", {"entity_id": HALL, "temperature": 20}, blocking=True
+            "climate",
+            "set_temperature",
+            {"entity_id": HALL, "temperature": 20},
+            blocking=True,
         )
     await _tick(hass, freezer, 1)
     assert hass.states.get(HALL).attributes["temperature"] == 21.0
 
 
-async def test_options_store_thermometer_and_range(hass: HomeAssistant, fake_nexo) -> None:
+async def test_options_store_thermometer_and_range(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     entry = await _setup(hass, OPTIONS)
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await hass.config_entries.options.async_configure(
@@ -175,7 +220,10 @@ async def test_options_store_thermometer_and_range(hass: HomeAssistant, fake_nex
         flow_id, {"thermostats": ["TRS GARAGE", "TRS HALL"]}
     )
     assert result["step_id"] == "thermostats_direction"
-    assert [str(field) for field in result["data_schema"].schema] == ["TRS GARAGE", "TRS HALL"]
+    assert [str(field) for field in result["data_schema"].schema] == [
+        "TRS GARAGE",
+        "TRS HALL",
+    ]
     result = await hass.config_entries.options.async_configure(
         flow_id, {"TRS GARAGE": "cool", "TRS HALL": "heat"}
     )
@@ -183,10 +231,20 @@ async def test_options_store_thermometer_and_range(hass: HomeAssistant, fake_nex
     assert result["description_placeholders"]["thermostats"] == "2"
     await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "save"})
     assert entry.options["thermostats"] == [
-        {"name": "TRS GARAGE", "thermometer": "TMP OUTSIDE", "min": 10, "max": 30,
-         "direction": "cool"},
-        {"name": "TRS HALL", "thermometer": "TMP HALL", "min": 15, "max": 30,
-         "direction": "heat"},
+        {
+            "name": "TRS GARAGE",
+            "thermometer": "TMP OUTSIDE",
+            "min": 10,
+            "max": 30,
+            "direction": "cool",
+        },
+        {
+            "name": "TRS HALL",
+            "thermometer": "TMP HALL",
+            "min": 15,
+            "max": 30,
+            "direction": "heat",
+        },
     ]
 
 
@@ -215,7 +273,10 @@ class Commands(Card):
 @pytest.mark.parametrize(
     ("call", "wire"),
     [
-        (lambda c: c.set_thermostat(29, "TRS ATTIC"), "system command ustaw 29 'TRS ATTIC'"),
+        (
+            lambda c: c.set_thermostat(29, "TRS ATTIC"),
+            "system command ustaw 29 'TRS ATTIC'",
+        ),
         (lambda c: c.thermostat_on("TRS ATTIC"), "system command ustaw + 'TRS ATTIC'"),
         (lambda c: c.thermostat_off("TRS ATTIC"), "system command ustaw - 'TRS ATTIC'"),
     ],
@@ -239,11 +300,13 @@ def test_thermostat_written_in_tenths_with_the_active_flag(client) -> None:
 
 
 def test_thermostat_list_entries(client) -> None:
-    card = Commands([
-        EMPTY + "~T 17 0 TRS OFFICE\nTMP OFFICE\n15\n30",
-        EMPTY + "~T 17 1 TRS ATTIC\nTMP ATTIC\n10\n30",
-        EMPTY + "~T 17 2",
-    ])
+    card = Commands(
+        [
+            EMPTY + "~T 17 0 TRS OFFICE\nTMP OFFICE\n15\n30",
+            EMPTY + "~T 17 1 TRS ATTIC\nTMP ATTIC\n10\n30",
+            EMPTY + "~T 17 2",
+        ]
+    )
     with patch.object(client, "_command_retrying", card):
         assert client.list_thermostats() == [
             ThermostatInfo("TRS OFFICE", "TMP OFFICE", 15, 30),
@@ -258,11 +321,18 @@ def test_list_resources_still_returns_names(client) -> None:
         assert client.list_resources("THERMOSTAT") == ["TRS ATTIC"]
 
 
-async def test_options_offer_thermostat_added_after_setup(hass: HomeAssistant, fake_nexo) -> None:
+async def test_options_offer_thermostat_added_after_setup(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     entry = await _setup(hass, OPTIONS)
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
-    await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "thermostats"})
-    fake_nexo.thermostats = [*fake_nexo.thermostats, ThermostatInfo("TRS NEW", "TMP HALL", 15, 30)]
+    await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": "thermostats"}
+    )
+    fake_nexo.thermostats = [
+        *fake_nexo.thermostats,
+        ThermostatInfo("TRS NEW", "TMP HALL", 15, 30),
+    ]
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await hass.config_entries.options.async_configure(
         flow_id, {"next_step_id": "thermostats"}

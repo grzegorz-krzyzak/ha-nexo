@@ -11,12 +11,14 @@ from .test_init import OPTIONS, _setup
 
 
 def test_the_safest_role_wins() -> None:
-    options, conflicts = resolve_roles({
-        "excluded": ["GATE PULSE"],
-        "output_sensors": ["S7"],
-        "lights": ["L1", "GATE PULSE"],
-        "switches": ["S7", "VENT", "GATE PULSE", "L1"],
-    })
+    options, conflicts = resolve_roles(
+        {
+            "excluded": ["GATE PULSE"],
+            "output_sensors": ["S7"],
+            "lights": ["L1", "GATE PULSE"],
+            "switches": ["S7", "VENT", "GATE PULSE", "L1"],
+        }
+    )
     assert options["excluded"] == ["GATE PULSE"]
     assert options["output_sensors"] == ["S7"]
     assert options["lights"] == ["L1"]
@@ -40,20 +42,35 @@ def test_no_conflict_changes_nothing() -> None:
     assert resolve_roles(options) == (options, {})
 
 
-async def test_setup_builds_only_the_safe_role(hass: HomeAssistant, fake_nexo, caplog) -> None:
+async def test_setup_builds_only_the_safe_role(
+    hass: HomeAssistant, fake_nexo, caplog
+) -> None:
     """An output driving a gate, excluded and yet listed as a switch (a
     restored backup, a hand edit): no switch, a warning and a repair issue."""
-    entry = await _setup(hass, {
-        **OPTIONS, "valves": [], "excluded": ["GATE PULSE"], "switches": ["GATE PULSE", "VENT"],
-    })
+    entry = await _setup(
+        hass,
+        {
+            **OPTIONS,
+            "valves": [],
+            "excluded": ["GATE PULSE"],
+            "switches": ["GATE PULSE", "VENT"],
+        },
+    )
     assert hass.states.get("switch.nexo_gate_pulse") is None
     assert hass.states.get("switch.nexo_vent")
     assert "GATE PULSE is set as excluded and as switches" in caplog.text
-    issue = ir.async_get(hass).async_get_issue("nexo", f"role_conflict_{entry.entry_id}")
+    issue = ir.async_get(hass).async_get_issue(
+        "nexo", f"role_conflict_{entry.entry_id}"
+    )
     assert issue.translation_placeholders == {"resources": "GATE PULSE (excluded)"}
 
     # Fixed in the options: the issue goes
-    hass.config_entries.async_update_entry(entry, options={**entry.options, "switches": ["VENT"]})
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "switches": ["VENT"]}
+    )
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert ir.async_get(hass).async_get_issue("nexo", f"role_conflict_{entry.entry_id}") is None
+    assert (
+        ir.async_get(hass).async_get_issue("nexo", f"role_conflict_{entry.entry_id}")
+        is None
+    )

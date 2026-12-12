@@ -95,7 +95,11 @@ class NexoResourceEntity(NexoEntity):
     """An entity backed by one polled resource of the central unit."""
 
     def __init__(
-        self, coordinator: NexoCoordinator, kind: str, resource: str, group: str | None = None
+        self,
+        coordinator: NexoCoordinator,
+        kind: str,
+        resource: str,
+        group: str | None = None,
     ) -> None:
         super().__init__(coordinator, f"{kind}_{resource}", resource, group)
         self.resource = resource

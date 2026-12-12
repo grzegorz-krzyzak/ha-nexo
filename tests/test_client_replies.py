@@ -6,7 +6,11 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.nexo.nexo_client import NexoClient, NexoCommandError, NexoProtocolError
+from custom_components.nexo.nexo_client import (
+    NexoClient,
+    NexoCommandError,
+    NexoProtocolError,
+)
 
 EMPTY = NexoClient.RESPONSE_PREFIX
 
@@ -64,7 +68,7 @@ def test_set_level_polls_the_control_count(client):
 
 def test_refusal_on_the_last_poll_is_reported(client):
     replies = [EMPTY] * (NexoClient.CONTROL_REPLY_POLLS - 1)
-    card = Card(replies + [EMPTY + "Nieznane wyjscie lub grupa wyjsc: L9."])
+    card = Card([*replies, EMPTY + "Nieznane wyjscie lub grupa wyjsc: L9."])
     with (
         patch.object(client, "_command_retrying", card),
         pytest.raises(NexoCommandError, match="Nieznane wyjscie"),
@@ -102,7 +106,10 @@ FOREIGN = EMPTY + "GARAGE DOOR 0"
 
 def test_a_foreign_reply_is_asked_again_once(client):
     card = RecordingCard([FOREIGN, EMPTY + "KON GARAGE DOOR 101"])
-    with patch.object(client, "_command_retrying", card), patch.object(client, "_drain_queue"):
+    with (
+        patch.object(client, "_command_retrying", card),
+        patch.object(client, "_drain_queue"),
+    ):
         assert client.get_state("KON GARAGE DOOR") == 101
     assert card.sent == ["system C 'KON GARAGE DOOR' ?"] * 2
     assert client.reply_mismatches == 1

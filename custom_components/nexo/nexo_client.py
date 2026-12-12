@@ -36,29 +36,29 @@ Example:
 
 from __future__ import annotations
 
-import logging
-import socket
-import time
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from hashlib import md5
+import logging
+import socket
 from threading import RLock
-from typing import Dict, Iterator, List, Optional, Union
+import time
 
 __all__ = [
-    "NexoClient",
-    "ImportTypes",
     "DeviceState",
+    "ImportTypes",
+    "NexoAuthError",
+    "NexoClient",
+    "NexoCommandError",
+    "NexoConnectionError",
+    "NexoError",
+    "NexoProtocolError",
+    "NexoResourceError",
+    "NexoTimeoutError",
     "ThermostatInfo",
     "ThermostatState",
-    "NexoError",
-    "NexoConnectionError",
-    "NexoAuthError",
-    "NexoTimeoutError",
-    "NexoProtocolError",
-    "NexoCommandError",
-    "NexoResourceError",
     "connect",
 ]
 
@@ -68,6 +68,7 @@ log = logging.getLogger(__name__)
 # --------------------------------------------------------------------------
 # Exceptions
 # --------------------------------------------------------------------------
+
 
 class NexoError(Exception):
     """Base exception - catch this to catch everything below."""
@@ -112,8 +113,10 @@ class NexoResourceError(NexoError):
 # Resource types (as understood by the central unit)
 # --------------------------------------------------------------------------
 
+
 class ImportTypes(Enum):
     """Numeric resource type IDs used by the 'system T' command."""
+
     SENSOR = 1
     ANALOGSENSOR = 2
     PARTITION = 3
@@ -179,6 +182,7 @@ class ThermostatState:
 # --------------------------------------------------------------------------
 # Client
 # --------------------------------------------------------------------------
+
 
 class NexoClient:
     """
@@ -265,7 +269,7 @@ class NexoClient:
         self.use_ssl = use_ssl
 
         self._password = password
-        self._sock: Optional[socket.socket] = None
+        self._sock: socket.socket | None = None
         self._buffer = bytearray()
         self._lock = RLock()
         self._authenticated = False
@@ -278,7 +282,7 @@ class NexoClient:
 
     # ---------------------------------------------------------------- lifecycle
 
-    def __enter__(self) -> "NexoClient":
+    def __enter__(self) -> NexoClient:
         if not self.is_connected:
             self.connect()
         return self
@@ -370,7 +374,7 @@ class NexoClient:
             ) from exc
 
         payload = bytearray(md5(password_bytes).digest())
-        payload.append(0)   # terminator
+        payload.append(0)  # terminator
         payload.append(10)  # newline the central unit expects
 
         self._send_raw(bytes(payload))
@@ -402,7 +406,7 @@ class NexoClient:
             raise NexoConnectionError("No active connection")
         try:
             self._sock.sendall(payload)
-        except socket.timeout as exc:
+        except TimeoutError as exc:
             raise NexoTimeoutError(f"Timed out sending to {self.host}") from exc
         except OSError as exc:
             self._close_socket()
@@ -435,7 +439,7 @@ class NexoClient:
                 )
             try:
                 chunk = self._sock.recv(self.BUFFER_SIZE)
-            except socket.timeout as exc:
+            except TimeoutError as exc:
                 raise NexoTimeoutError(
                     f"Central unit {self.host} did not respond within {self.timeout}s"
                 ) from exc
@@ -467,7 +471,7 @@ class NexoClient:
         self._send_raw(payload)
         return self._read_frame()
 
-    def _command_retrying(self, command: str, log_as: Optional[str] = None) -> str:
+    def _command_retrying(self, command: str, log_as: str | None = None) -> str:
         """
         Like _command, but reconnects and retries on connection failures.
 
@@ -475,7 +479,7 @@ class NexoClient:
         commands carrying a user password never reach either.
         """
         label = command if log_as is None else log_as
-        last: Optional[Exception] = None
+        last: Exception | None = None
         for attempt in range(self.retries + 1):
             try:
                 with self._lock:
@@ -487,7 +491,10 @@ class NexoClient:
                 if attempt < self.retries:
                     log.warning(
                         "Command %r failed (%s) - retrying (%d/%d)",
-                        label, exc, attempt + 1, self.retries,
+                        label,
+                        exc,
+                        attempt + 1,
+                        self.retries,
                     )
                     self._close_socket()
                     time.sleep(0.5 * (attempt + 1))
@@ -495,7 +502,7 @@ class NexoClient:
             f"Command {label!r} failed after {self.retries + 1} attempts"
         ) from last
 
-    def _command_once(self, command: str, log_as: Optional[str] = None) -> str:
+    def _command_once(self, command: str, log_as: str | None = None) -> str:
         """Like _command, but never sends twice: a lost connection before the
         command goes out is reconnected, anything after it is an error.
 
@@ -576,7 +583,7 @@ class NexoClient:
                 f"{response!r}. Check that the resource name matches the system exactly."
             ) from exc
 
-    def set_state(self, name: str, state: Union[int, bool, DeviceState]) -> int:
+    def set_state(self, name: str, state: int | bool | DeviceState) -> int:
         """
         Set the state of a resource and return the state read back afterwards.
 
@@ -584,9 +591,7 @@ class NexoClient:
         """
         if isinstance(state, DeviceState):
             value = state.value
-        elif isinstance(state, bool):
-            value = int(state)
-        elif state in (0, 1):
+        elif isinstance(state, bool) or state in (0, 1):
             value = int(state)
         else:
             raise ValueError(
@@ -616,7 +621,8 @@ class NexoClient:
             except NexoError:
                 log.error(
                     "CRITICAL: failed to switch %r back off after the pulse - "
-                    "the output may still be energised!", name,
+                    "the output may still be energised!",
+                    name,
                 )
                 raise
 
@@ -634,7 +640,7 @@ class NexoClient:
 
     def _strip_prefix(self, frame: str) -> str:
         if frame.startswith(self.RESPONSE_PREFIX):
-            frame = frame[len(self.RESPONSE_PREFIX):]
+            frame = frame[len(self.RESPONSE_PREFIX) :]
         return frame.strip()
 
     def _await_reply(self, polls: int) -> str:
@@ -724,7 +730,7 @@ class NexoClient:
         alone switches nothing on - a device usually has its own power output.
         """
         if isinstance(level, bool) or not isinstance(level, int):
-            raise ValueError(f"level must be an integer, got {level!r}")
+            raise TypeError(f"level must be an integer, got {level!r}")
         if not 0 <= level <= self.MAX_LEVEL:
             raise ValueError(f"level must be 0-{self.MAX_LEVEL}, got {level!r}")
         value = level << 8 | 1 if level else 0
@@ -752,7 +758,8 @@ class NexoClient:
         if (
             isinstance(value, bool)
             or not isinstance(value, int)
-            or value not in (self.BLIND_STOPPED, self.BLIND_LOWERING, self.BLIND_RAISING)
+            or value
+            not in (self.BLIND_STOPPED, self.BLIND_LOWERING, self.BLIND_RAISING)
         ):
             raise ValueError(f"blind value must be 0, 1 or 2, got {value!r}")
         reply = self._system_c(name, str(value), reply_polls=self.CONTROL_REPLY_POLLS)
@@ -780,9 +787,10 @@ class NexoClient:
         (the manufacturer's GSM card manual).
         """
         if isinstance(temperature, bool) or not isinstance(temperature, int):
-            raise ValueError(f"temperature must be an integer, got {temperature!r}")
+            raise TypeError(f"temperature must be an integer, got {temperature!r}")
         self._control(
-            f"ustaw {temperature} {self._quote(name)}", reply_polls=self.CONTROL_REPLY_POLLS
+            f"ustaw {temperature} {self._quote(name)}",
+            reply_polls=self.CONTROL_REPLY_POLLS,
         )
 
     def write_thermostat(self, name: str, threshold: float, active: bool) -> None:
@@ -797,12 +805,14 @@ class NexoClient:
         threshold within the thermostat's range.
         """
         if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
-            raise ValueError(f"threshold must be a number, got {threshold!r}")
+            raise TypeError(f"threshold must be a number, got {threshold!r}")
         tenths = round(threshold * 10)
         if not 0 <= tenths <= 0xFFFF:
             raise ValueError(f"threshold out of range: {threshold!r}")
         reply = self._system_c(
-            name, str(tenths << 8 | int(bool(active))), reply_polls=self.CONTROL_REPLY_POLLS
+            name,
+            str(tenths << 8 | int(bool(active))),
+            reply_polls=self.CONTROL_REPLY_POLLS,
         )
         failure = self._strip_prefix(reply)
         if failure:
@@ -812,26 +822,34 @@ class NexoClient:
 
     def thermostat_on(self, name: str) -> None:
         """Switch a thermostat on, keeping its threshold."""
-        self._control(f"ustaw + {self._quote(name)}", reply_polls=self.CONTROL_REPLY_POLLS)
+        self._control(
+            f"ustaw + {self._quote(name)}", reply_polls=self.CONTROL_REPLY_POLLS
+        )
 
     def thermostat_off(self, name: str) -> None:
         """Switch a thermostat off, keeping its threshold; its output goes off."""
-        self._control(f"ustaw - {self._quote(name)}", reply_polls=self.CONTROL_REPLY_POLLS)
+        self._control(
+            f"ustaw - {self._quote(name)}", reply_polls=self.CONTROL_REPLY_POLLS
+        )
 
-    def list_thermostats(self) -> List[ThermostatInfo]:
+    def list_thermostats(self) -> list[ThermostatInfo]:
         """Every thermostat with its thermometer and threshold range.
 
         A thermostat's list entry carries them on further lines:
         '~T 17 0 TRS HALL', 'TMP HALL', '15', '30'.
         """
-        result: List[ThermostatInfo] = []
+        result: list[ThermostatInfo] = []
         for index in range(self.MAX_RESOURCES_PER_TYPE):
             lines = self._list_entry_lines(ImportTypes.THERMOSTAT, index)
             if lines is None:
                 break
             try:
-                name, thermometer, minimum, maximum = (line.strip() for line in lines[:4])
-                result.append(ThermostatInfo(name, thermometer, int(minimum), int(maximum)))
+                name, thermometer, minimum, maximum = (
+                    line.strip() for line in lines[:4]
+                )
+                result.append(
+                    ThermostatInfo(name, thermometer, int(minimum), int(maximum))
+                )
             except ValueError:
                 log.warning("Unreadable thermostat entry %d: %r", index, lines)
         return result
@@ -857,7 +875,9 @@ class NexoClient:
             log.info("%s: %s", shown, reply)
             return reply
         if reply:
-            raise NexoCommandError(f"Central unit refused {shown!r}: {reply}", reply=reply)
+            raise NexoCommandError(
+                f"Central unit refused {shown!r}: {reply}", reply=reply
+            )
         return reply
 
     def arm(self, password: str, partition: str) -> str:
@@ -914,8 +934,8 @@ class NexoClient:
     def _control(
         self,
         payload: str,
-        shown_as: Optional[str] = None,
-        reply_polls: Optional[int] = None,
+        shown_as: str | None = None,
+        reply_polls: int | None = None,
         once: bool = False,
     ) -> None:
         """
@@ -940,7 +960,7 @@ class NexoClient:
         self,
         subcommand: str,
         argument: str = "",
-        shown_as: Optional[str] = None,
+        shown_as: str | None = None,
         reply_polls: int = 1,
         once: bool = False,
     ) -> str:
@@ -962,14 +982,14 @@ class NexoClient:
 
     # ---------------------------------------------------------------- resources
 
-    def list_resources(self, resource_type: Union[ImportTypes, str]) -> List[str]:
+    def list_resources(self, resource_type: ImportTypes | str) -> list[str]:
         """
         Return the names of every resource of the given type.
 
         Accepts either ImportTypes.LIGHT or "LIGHT".
         """
         rtype = self._coerce_type(resource_type)
-        names: List[str] = []
+        names: list[str] = []
 
         for index in range(self.MAX_RESOURCES_PER_TYPE):
             name = self._list_entry(rtype, index)
@@ -979,20 +999,21 @@ class NexoClient:
         else:
             log.warning(
                 "Hit the %d-resource limit for type %s - the list may be truncated",
-                self.MAX_RESOURCES_PER_TYPE, rtype.name,
+                self.MAX_RESOURCES_PER_TYPE,
+                rtype.name,
             )
 
         log.debug("Type %s: %d resources", rtype.name, len(names))
         return names
 
-    def _list_entry(self, rtype: ImportTypes, index: int) -> Optional[str]:
+    def _list_entry(self, rtype: ImportTypes, index: int) -> str | None:
         """Return the name at one index of a type's list, or None past its end."""
         lines = self._list_entry_lines(rtype, index)
         if lines is None:
             return None
         return lines[0].strip() if lines else ""
 
-    def _list_entry_lines(self, rtype: ImportTypes, index: int) -> Optional[List[str]]:
+    def _list_entry_lines(self, rtype: ImportTypes, index: int) -> list[str] | None:
         """
         Return the lines of one entry of a type's list - the name first - or
         None past its end.
@@ -1017,11 +1038,13 @@ class NexoClient:
             if reply.startswith(header + " "):
                 # THERMOSTAT entries carry the linked thermometer and the
                 # allowed temperature range on further lines.
-                return reply[len(header) + 1:].splitlines()
+                return reply[len(header) + 1 :].splitlines()
 
             log.debug(
                 "Listing %s at index %d got %r - resynchronising and asking again",
-                rtype.name, index, reply,
+                rtype.name,
+                index,
+                reply,
             )
             self._drain_queue()
 
@@ -1032,14 +1055,14 @@ class NexoClient:
 
     def list_all_resources(
         self, skip_errors: bool = True
-    ) -> Dict[ImportTypes, List[str]]:
+    ) -> dict[ImportTypes, list[str]]:
         """
         Return every resource on the central unit, grouped by type.
 
         :param skip_errors: when True, a type that cannot be read is skipped
                             with a warning instead of aborting the whole scan
         """
-        result: Dict[ImportTypes, List[str]] = {}
+        result: dict[ImportTypes, list[str]] = {}
         for rtype in ImportTypes:
             try:
                 names = self.list_resources(rtype)
@@ -1052,10 +1075,10 @@ class NexoClient:
                 result[rtype] = names
         return result
 
-    def find_resource(self, fragment: str) -> Dict[ImportTypes, List[str]]:
+    def find_resource(self, fragment: str) -> dict[ImportTypes, list[str]]:
         """Find resources whose name contains the given fragment (case-insensitive)."""
         needle = fragment.casefold()
-        matches: Dict[ImportTypes, List[str]] = {}
+        matches: dict[ImportTypes, list[str]] = {}
         for rtype, names in self.list_all_resources().items():
             hits = [n for n in names if needle in n.casefold()]
             if hits:
@@ -1063,7 +1086,7 @@ class NexoClient:
         return matches
 
     @staticmethod
-    def _coerce_type(resource_type: Union[ImportTypes, str]) -> ImportTypes:
+    def _coerce_type(resource_type: ImportTypes | str) -> ImportTypes:
         if isinstance(resource_type, ImportTypes):
             return resource_type
         try:

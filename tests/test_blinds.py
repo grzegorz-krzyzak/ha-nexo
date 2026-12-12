@@ -5,21 +5,32 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+import pytest
 
-from custom_components.nexo.nexo_client import NexoClient, NexoCommandError
+from custom_components.nexo.nexo_client import (
+    ImportTypes,
+    NexoClient,
+    NexoCommandError,
+    NexoError,
+)
 
 from .test_config_flow import _choices, _pick, _submit
 from .test_init import OPTIONS, _setup, _tick
 from .test_thermostats import Commands
 
-BLINDS = {**OPTIONS, "blinds": ["SHUTTER", "AWNING"], "blind_classes": {"AWNING": "awning"}}
+BLINDS = {
+    **OPTIONS,
+    "blinds": ["SHUTTER", "AWNING"],
+    "blind_classes": {"AWNING": "awning"},
+}
 SHUTTER, AWNING = "cover.nexo_shutter", "cover.nexo_awning"
 
 
-async def test_blind_state_from_the_word(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_blind_state_from_the_word(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass, BLINDS)
     shutter = hass.states.get(SHUTTER)
     # No position: stopped reads as unknown, both buttons usable
@@ -37,13 +48,19 @@ async def test_blind_state_from_the_word(hass: HomeAssistant, fake_nexo, freezer
 
 @pytest.mark.parametrize(
     ("service", "value", "state"),
-    [("open_cover", 2, "opening"), ("close_cover", 1, "closing"), ("stop_cover", 0, "unknown")],
+    [
+        ("open_cover", 2, "opening"),
+        ("close_cover", 1, "closing"),
+        ("stop_cover", 0, "unknown"),
+    ],
 )
 async def test_commands_and_read_back(
     hass: HomeAssistant, fake_nexo, freezer, service: str, value: int, state: str
 ) -> None:
     await _setup(hass, BLINDS)
-    await hass.services.async_call("cover", service, {"entity_id": SHUTTER}, blocking=True)
+    await hass.services.async_call(
+        "cover", service, {"entity_id": SHUTTER}, blocking=True
+    )
     fake_nexo.move_blind.assert_called_once_with("SHUTTER", value)
     # Boosted: read on the next tick, not at the outputs' interval
     await _tick(hass, freezer, 1)
@@ -54,7 +71,9 @@ async def test_refusal_is_an_error(hass: HomeAssistant, fake_nexo) -> None:
     await _setup(hass, BLINDS)
     fake_nexo.move_blind.side_effect = NexoCommandError("Nieznany obiekt")
     with pytest.raises(HomeAssistantError, match="did not accept"):
-        await hass.services.async_call("cover", "open_cover", {"entity_id": SHUTTER}, blocking=True)
+        await hass.services.async_call(
+            "cover", "open_cover", {"entity_id": SHUTTER}, blocking=True
+        )
 
 
 async def test_never_offered_wins_over_blind(hass: HomeAssistant, fake_nexo) -> None:
@@ -64,12 +83,16 @@ async def test_never_offered_wins_over_blind(hass: HomeAssistant, fake_nexo) -> 
     assert hass.states.get(AWNING) is not None
 
 
-async def test_options_pick_blinds_and_their_class(hass: HomeAssistant, fake_nexo) -> None:
+async def test_options_pick_blinds_and_their_class(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     entry = await _setup(hass, OPTIONS)
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await _pick(hass, flow_id, "blinds")
     assert sorted(_choices(result, "blinds")) == ["AWNING", "SHUTTER"]
-    result = await _submit(hass, flow_id, {"excluded": ["AWNING"], "blinds": ["SHUTTER"]})
+    result = await _submit(
+        hass, flow_id, {"excluded": ["AWNING"], "blinds": ["SHUTTER"]}
+    )
     assert result["step_id"] == "blinds_class"
     result = await _submit(hass, flow_id, {"SHUTTER": "gate"})
     assert result["description_placeholders"]["blinds"] == "1"
@@ -110,7 +133,9 @@ async def test_saving_a_screen_drops_names_the_central_unit_lost(
 ) -> None:
     """Deleted in the central unit, a never-offered output stayed in the
     options for good - no list shows it to untick (2026-10-06)."""
-    entry = await _setup(hass, {**OPTIONS, "excluded": ["GONE PULSE", "GATE PULSE", "SHUTTER"]})
+    entry = await _setup(
+        hass, {**OPTIONS, "excluded": ["GONE PULSE", "GATE PULSE", "SHUTTER"]}
+    )
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     await _pick(hass, flow_id, "outputs")
     await _submit(hass, flow_id, {"excluded": [], "output_sensors": [], "switches": []})
@@ -128,8 +153,9 @@ async def test_setup_drops_nothing(hass: HomeAssistant, fake_nexo) -> None:
     assert entry.options["excluded"] == ["GONE PULSE"]
 
 
-async def test_a_list_that_cannot_be_read_drops_nothing(hass: HomeAssistant, fake_nexo) -> None:
-    from custom_components.nexo.nexo_client import ImportTypes, NexoError
+async def test_a_list_that_cannot_be_read_drops_nothing(
+    hass: HomeAssistant, fake_nexo
+) -> None:
 
     entry = await _setup(hass, {**OPTIONS, "excluded": ["GONE PULSE"]})
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
@@ -144,7 +170,9 @@ async def test_a_list_that_cannot_be_read_drops_nothing(hass: HomeAssistant, fak
         return real(resource_type)
 
     with patch.object(fake_nexo, "list_resources", side_effect=failing):
-        result = await _submit(hass, flow_id, {"excluded": [], "output_sensors": [], "switches": []})
+        result = await _submit(
+            hass, flow_id, {"excluded": [], "output_sensors": [], "switches": []}
+        )
     assert result["type"] == "abort"
     assert entry.options["excluded"] == ["GONE PULSE"]
 
@@ -165,7 +193,9 @@ def test_blind_wire_format(client) -> None:
         client.move_blind("GATE BLIND", 1)
         client.move_blind("GATE BLIND", 0)
     assert card.sent == [
-        "system C 'GATE BLIND' 2", "system C 'GATE BLIND' 1", "system C 'GATE BLIND' 0",
+        "system C 'GATE BLIND' 2",
+        "system C 'GATE BLIND' 1",
+        "system C 'GATE BLIND' 0",
     ]
 
 
@@ -180,10 +210,16 @@ def test_blind_value_out_of_range(client, value) -> None:
 
 async def test_menu_counts_each_type_apart(hass: HomeAssistant, fake_nexo) -> None:
     """Switches and "don't offer" hold several types; each item counts its own."""
-    entry = await _setup(hass, {
-        **OPTIONS, "valves": [], "switches": ["ZG", "VENT"],
-        "excluded": ["GATE PULSE", "L1", "S7", "AWNING"], "blinds": ["SHUTTER"],
-    })
+    entry = await _setup(
+        hass,
+        {
+            **OPTIONS,
+            "valves": [],
+            "switches": ["ZG", "VENT"],
+            "excluded": ["GATE PULSE", "L1", "S7", "AWNING"],
+            "blinds": ["SHUTTER"],
+        },
+    )
     result = await hass.config_entries.options.async_init(entry.entry_id)
     placeholders = result["description_placeholders"]
     assert placeholders["lights_switches"] == "1"  # ZG
@@ -194,18 +230,26 @@ async def test_menu_counts_each_type_apart(hass: HomeAssistant, fake_nexo) -> No
     assert placeholders["blinds_excluded"] == "1"  # AWNING
 
 
-async def test_menu_counts_what_the_screens_list(hass: HomeAssistant, fake_nexo) -> None:
+async def test_menu_counts_what_the_screens_list(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     """A program's sections and main valve are not on the screens, so not in
     the counts either (in the house: 18 counted, 10 listed, 2026-10-07)."""
-    entry = await _setup(hass, {**OPTIONS, "excluded": ["S1", "S2", "S7", "ZG", "GATE PULSE"]})
-    lawn = next(v for v in entry.options["valves"] if set(v["sections"]) == {"S1", "S2"})
+    entry = await _setup(
+        hass, {**OPTIONS, "excluded": ["S1", "S2", "S7", "ZG", "GATE PULSE"]}
+    )
+    lawn = next(
+        v for v in entry.options["valves"] if set(v["sections"]) == {"S1", "S2"}
+    )
     assert lawn["main_valve"] == "ZG"
     result = await hass.config_entries.options.async_init(entry.entry_id)
     placeholders = result["description_placeholders"]
     assert placeholders["outputs_excluded"] == "1"  # S7
     assert placeholders["lights_excluded"] == "1"  # GATE PULSE
     result = await _pick(hass, result["flow_id"], "outputs")
-    assert next(f for f in result["data_schema"].schema if str(f) == "excluded").default() == ["S7"]
+    assert next(
+        f for f in result["data_schema"].schema if str(f) == "excluded"
+    ).default() == ["S7"]
 
 
 async def test_menu_does_not_ask_for_a_list(hass: HomeAssistant, fake_nexo) -> None:

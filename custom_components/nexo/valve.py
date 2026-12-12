@@ -56,7 +56,10 @@ class NexoLogicValve(NexoEntity, ValveEntity):
         self._close_command: str = item[COVER_CLOSE_COMMAND]
         # Without sections there is no state, so both commands stay available
         self._attr_assumed_state = not item.get(VALVE_SECTIONS)
-        self._watched = [*item.get(VALVE_SECTIONS, []), *filter(None, [item.get(VALVE_MAIN)])]
+        self._watched = [
+            *item.get(VALVE_SECTIONS, []),
+            *filter(None, [item.get(VALVE_MAIN)]),
+        ]
 
     @property
     def is_closed(self) -> bool | None:

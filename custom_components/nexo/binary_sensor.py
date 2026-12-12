@@ -11,8 +11,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import NexoConfigEntry
-from . import weather
+from . import NexoConfigEntry, weather
 from .const import (
     OPT_BINARY_SENSORS,
     OPT_OUTPUT_SENSORS,
@@ -105,7 +104,6 @@ class NexoOutputSensor(NexoResourceEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         state = self.raw_state
         return None if state is None else state != 0
-
 
 
 # A class only where its words fit: "unsafe" for strong wind or "light" for

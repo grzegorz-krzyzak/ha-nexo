@@ -81,7 +81,11 @@ class FakeNexo:
             ImportTypes.PARTITION24H: ["FIRE"],
             ImportTypes.BLIND: ["SHUTTER", "AWNING"],
             ImportTypes.WEATHER_STATION: [
-                "SP:Aura", "SP:Temperatura", "SP:Światło", "SP:Wiatr", "SP:Słońce",
+                "SP:Aura",
+                "SP:Temperatura",
+                "SP:Światło",
+                "SP:Wiatr",
+                "SP:Słońce",
             ],
         }
         self.trigger_logic = MagicMock(return_value="")
@@ -91,16 +95,24 @@ class FakeNexo:
         self.set_analog_level = MagicMock(side_effect=self._set_analog_level)
         # The relay held until the next command here - the module's time runs out on its own
         self.move_blind = MagicMock(side_effect=self.states.__setitem__)
-        self.arm = MagicMock(side_effect=lambda code, name: self._partition(code, name, 1))
-        self.disarm = MagicMock(side_effect=lambda code, name: self._partition(code, name, 0))
+        self.arm = MagicMock(
+            side_effect=lambda code, name: self._partition(code, name, 1)
+        )
+        self.disarm = MagicMock(
+            side_effect=lambda code, name: self._partition(code, name, 0)
+        )
         self.thermostats = [
             ThermostatInfo("TRS HALL", "TMP HALL", 15, 30),
             ThermostatInfo("TRS GARAGE", "TMP OUTSIDE", 10, 30),
         ]
         self.set_thermostat = MagicMock(side_effect=self._set_thermostat)
         self.write_thermostat = MagicMock(side_effect=self._write_thermostat)
-        self.thermostat_on = MagicMock(side_effect=lambda name: self._thermostat(name, active=1))
-        self.thermostat_off = MagicMock(side_effect=lambda name: self._thermostat(name, active=0))
+        self.thermostat_on = MagicMock(
+            side_effect=lambda name: self._thermostat(name, active=1)
+        )
+        self.thermostat_off = MagicMock(
+            side_effect=lambda name: self._thermostat(name, active=0)
+        )
         self.disconnect = MagicMock()
 
     def ping(self) -> bool:

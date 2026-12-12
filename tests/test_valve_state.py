@@ -19,14 +19,16 @@ def test_idle() -> None:
 
 
 def test_lawn_program_stays_open_through_pauses() -> None:
-    states = run([
-        {"ZG": 1},              # main valve first
-        {"ZG": 1, "S1": 1},
-        {"ZG": 1},              # 5 s pause between sections
-        {"ZG": 1, "S2": 1},
-        {"ZG": 1},
-        {},                     # main valve closed: done
-    ])
+    states = run(
+        [
+            {"ZG": 1},  # main valve first
+            {"ZG": 1, "S1": 1},
+            {"ZG": 1},  # 5 s pause between sections
+            {"ZG": 1, "S2": 1},
+            {"ZG": 1},
+            {},  # main valve closed: done
+        ]
+    )
     assert [s["lawn"] for s in states] == [False, True, True, True, True, False]
     assert all(s["drip"] is False for s in states)
 
@@ -40,7 +42,10 @@ def test_drip_on_its_own() -> None:
 def test_programs_back_to_back_hand_over() -> None:
     states = run([{"ZG": 1, "S3": 1}, {"ZG": 1}, {"ZG": 1, "S7": 1}, {"ZG": 1}])
     assert [(s["lawn"], s["drip"]) for s in states] == [
-        (True, False), (True, False), (False, True), (False, True)
+        (True, False),
+        (True, False),
+        (False, True),
+        (False, True),
     ]
 
 
@@ -49,7 +54,10 @@ def test_closing_the_main_valve_forgets_the_program() -> None:
     valve_states(VALVES, {**ALL_OFF, "ZG": 1, "S1": 1}, last)
     valve_states(VALVES, ALL_OFF, last)
     # Main valve on again with no section yet: nothing is running
-    assert valve_states(VALVES, {**ALL_OFF, "ZG": 1}, last) == {"lawn": False, "drip": False}
+    assert valve_states(VALVES, {**ALL_OFF, "ZG": 1}, last) == {
+        "lawn": False,
+        "drip": False,
+    }
 
 
 def test_without_main_valve_a_pause_reads_closed() -> None:

@@ -22,8 +22,8 @@ from .const import (
     FAILED_CYCLES_BEFORE_RELOAD,
     OPT_ANALOG_OUTPUTS,
     OPT_ANALOG_SENSORS,
-    OPT_BLINDS,
     OPT_BINARY_SENSORS,
+    OPT_BLINDS,
     OPT_COVERS,
     OPT_DIMMERS,
     OPT_INTERVAL_INPUTS,
@@ -67,6 +67,9 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
     resources, inputs, outputs, lights, measurements. A reed switch then
     never waits behind a sweep of lights.
     """
+
+    # Always set: the coordinator is made with its entry
+    config_entry: ConfigEntry
 
     def __init__(
         self,
@@ -113,30 +116,42 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
                 if valve.get(VALVE_MAIN)
             ),
         } - inputs
-        lights = {
-            *options.get(OPT_LIGHTS, []),
-            *options.get(OPT_DIMMERS, []),
-            *options.get(OPT_SWITCHES, []),
-            # Analogue outputs change on command, from the logic or a wall
-            # button - as lights do
-            *options.get(OPT_ANALOG_OUTPUTS, []),
-        } - inputs - outputs
-        measurements = {
-            *options.get(OPT_THERMOMETERS, []),
-            *options.get(OPT_ANALOG_SENSORS, []),
-            # A thermostat and the thermometer it reads: the threshold changes
-            # only on command, and what the output does acts over minutes
-            *(t[THERMOSTAT_NAME] for t in options.get(OPT_THERMOSTATS, [])),
-            *(t[THERMOSTAT_THERMOMETER] for t in options.get(OPT_THERMOSTATS, [])),
-            # The weather station: rain or a frost warning a minute late is
-            # fine, the central unit acts on them itself
-            *options.get(OPT_WEATHER, []),
-        } - inputs - outputs - lights
+        lights = (
+            {
+                *options.get(OPT_LIGHTS, []),
+                *options.get(OPT_DIMMERS, []),
+                *options.get(OPT_SWITCHES, []),
+                # Analogue outputs change on command, from the logic or a wall
+                # button - as lights do
+                *options.get(OPT_ANALOG_OUTPUTS, []),
+            }
+            - inputs
+            - outputs
+        )
+        measurements = (
+            {
+                *options.get(OPT_THERMOMETERS, []),
+                *options.get(OPT_ANALOG_SENSORS, []),
+                # A thermostat and the thermometer it reads: the threshold changes
+                # only on command, and what the output does acts over minutes
+                *(t[THERMOSTAT_NAME] for t in options.get(OPT_THERMOSTATS, [])),
+                *(t[THERMOSTAT_THERMOMETER] for t in options.get(OPT_THERMOSTATS, [])),
+                # The weather station: rain or a frost warning a minute late is
+                # fine, the central unit acts on them itself
+                *options.get(OPT_WEATHER, []),
+            }
+            - inputs
+            - outputs
+            - lights
+        )
         # (interval in seconds, resources) in order of urgency; a resource in
         # two roles is read with the more urgent group
         self._groups: list[tuple[float, list[str]]] = [
             (options.get(OPT_INTERVAL_INPUTS, DEFAULT_INTERVAL_INPUTS), sorted(inputs)),
-            (options.get(OPT_INTERVAL_OUTPUTS, DEFAULT_INTERVAL_OUTPUTS), sorted(outputs)),
+            (
+                options.get(OPT_INTERVAL_OUTPUTS, DEFAULT_INTERVAL_OUTPUTS),
+                sorted(outputs),
+            ),
             (options.get(OPT_INTERVAL_LIGHTS, DEFAULT_INTERVAL_LIGHTS), sorted(lights)),
             (
                 options.get(OPT_INTERVAL_MEASUREMENTS, DEFAULT_INTERVAL_MEASUREMENTS),
@@ -177,7 +192,9 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
                 return None
             self._next_due[0] = now + self._groups[0][0]
             return []
-        self._boosted = {name: until for name, until in self._boosted.items() if until > now}
+        self._boosted = {
+            name: until for name, until in self._boosted.items() if until > now
+        }
         # dict keeps the first position of a resource due for two reasons
         due: dict[str, None] = dict.fromkeys(sorted(self._boosted))
         for index, (interval, names) in enumerate(self._groups):
@@ -206,7 +223,9 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
                     "No answer from the central unit in %d polling cycles; reloading",
                     self._failed_cycles,
                 )
-                self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+                self.hass.config_entries.async_schedule_reload(
+                    self.config_entry.entry_id
+                )
             raise
         self._failed_cycles = 0
         self.valve_states = valve_states(self._valves, data, self._last_active)
@@ -229,7 +248,9 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
             try:
                 data[name] = await self.hub.async_call(self.hub.client.get_state, name)
             except NexoConnectionError as err:
-                raise UpdateFailed(f"Lost the connection to the central unit: {err}") from err
+                raise UpdateFailed(
+                    f"Lost the connection to the central unit: {err}"
+                ) from err
             except NexoError as err:
                 failures += 1
                 _LOGGER.debug("Skipped a failed read of %r: %s", name, err)

@@ -29,10 +29,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import NexoConfigEntry
 from .const import (
     BOOST_THERMOSTAT,
+    OPT_THERMOSTATS,
     THERMOSTAT_COOL,
     THERMOSTAT_DIRECTION,
     THERMOSTAT_HEAT,
-    OPT_THERMOSTATS,
     THERMOSTAT_MAX,
     THERMOSTAT_MIN,
     THERMOSTAT_NAME,
@@ -50,7 +50,8 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data.coordinator
     async_add_entities(
-        NexoThermostat(coordinator, item) for item in entry.options.get(OPT_THERMOSTATS, [])
+        NexoThermostat(coordinator, item)
+        for item in entry.options.get(OPT_THERMOSTATS, [])
     )
 
 
@@ -127,14 +128,19 @@ class NexoThermostat(NexoResourceEntity, ClimateEntity):
             raise HomeAssistantError(f"{self.name}: unsupported mode {mode}")
         # One command sets the threshold and whether the thermostat is on: the
         # mode stays as it is unless one is given with the temperature
-        active = self.hvac_mode != HVACMode.OFF if mode is None else mode != HVACMode.OFF
+        active = (
+            self.hvac_mode != HVACMode.OFF if mode is None else mode != HVACMode.OFF
+        )
         threshold = round(float(kwargs[ATTR_TEMPERATURE]), 1)
         await self._async_write(threshold, active)
 
     async def _async_write(self, threshold: float, active: bool) -> None:
         try:
             await self.coordinator.hub.async_call(
-                self.coordinator.hub.client.write_thermostat, self.resource, threshold, active
+                self.coordinator.hub.client.write_thermostat,
+                self.resource,
+                threshold,
+                active,
             )
         except NexoError as err:
             raise HomeAssistantError(

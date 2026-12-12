@@ -50,7 +50,8 @@ async def async_setup_entry(
 ) -> None:
     data = entry.runtime_data
     async_add_entities(
-        NexoLogicCover(data.coordinator, item) for item in entry.options.get(OPT_COVERS, [])
+        NexoLogicCover(data.coordinator, item)
+        for item in entry.options.get(OPT_COVERS, [])
     )
     classes = entry.options.get(OPT_BLIND_CLASSES, {})
     async_add_entities(
@@ -151,7 +152,11 @@ class NexoLogicCover(NexoEntity, CoverEntity):
             self._direction = None
         elif self._last_run == SENSOR_INTACT:
             self._direction = self._start_direction()
-        elif self._last_run == SENSOR_VIOLATED and end is not None and end != self._last_end:
+        elif (
+            self._last_run == SENSOR_VIOLATED
+            and end is not None
+            and end != self._last_end
+        ):
             # Reached an end while running: it was heading there
             self._direction = CLOSING if end == CLOSED else OPENING
         self._last_run, self._last_end = run, end
@@ -214,7 +219,9 @@ class NexoBlind(NexoResourceEntity, CoverEntity):
     )
     _attr_assumed_state = True
 
-    def __init__(self, coordinator: NexoCoordinator, name: str, device_class: str) -> None:
+    def __init__(
+        self, coordinator: NexoCoordinator, name: str, device_class: str
+    ) -> None:
         super().__init__(coordinator, "blind", name)
         self._attr_device_class = CoverDeviceClass(device_class)
 

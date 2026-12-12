@@ -74,4 +74,6 @@ class NexoDimmer(NexoLight):
             await super().async_turn_on(**kwargs)
             return
         level = max(1, min(NexoClient.MAX_LEVEL, int(kwargs[ATTR_BRIGHTNESS])))
-        await self._async_command(self.coordinator.hub.client.set_level, self.resource, level)
+        await self._async_command(
+            self.coordinator.hub.client.set_level, self.resource, level
+        )

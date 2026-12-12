@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-import pytest
-
 from unittest.mock import patch
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+import pytest
 
-from custom_components.nexo.config_flow import PIN_MASK
+from custom_components.nexo import config_flow
+from custom_components.nexo.config_flow import PIN_MASK, _sections_summary
 from custom_components.nexo.const import DOMAIN
-from custom_components.nexo.nexo_client import NexoAuthError
+from custom_components.nexo.nexo_client import ImportTypes, NexoAuthError
 
 from .test_init import OPTIONS, _setup
 
@@ -21,24 +21,33 @@ USER_INPUT = {"host": "192.0.2.10", "port": 1024, "password": "pw"}
 
 
 async def test_user_flow(hass: HomeAssistant, fake_nexo) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == USER_INPUT
 
 
 async def test_user_flow_bad_password(hass: HomeAssistant, fake_nexo) -> None:
-    from custom_components.nexo import config_flow
 
     config_flow.NexoClient.side_effect = NexoAuthError("LOGIN FAILED")
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_auth"}
 
 
 async def _pick(hass: HomeAssistant, flow_id: str, step: str):
-    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": step})
+    result = await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": step}
+    )
     if step == "save":
         # The save reloads the entry in the background: a test must not end while the reload (and the
         # registries' delayed write it schedules) still runs - a lingering timer on a slower machine
@@ -60,8 +69,12 @@ GATE = {
 
 
 async def test_user_flow_title(hass: HomeAssistant, fake_nexo) -> None:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
     assert result["title"] == "Nexo · 192.0.2.10:1024"
 
 
@@ -70,9 +83,21 @@ async def test_menu_summary(hass: HomeAssistant, fake_nexo) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
     assert result["menu_options"] == [
-        "connection", "sensors", "logic", "lights", "partitions", "blinds", "weather",
-        "dimmers", "thermometers", "thermostats", "analog", "outputs", "analog_outputs",
-        "settings", "save",
+        "connection",
+        "sensors",
+        "logic",
+        "lights",
+        "partitions",
+        "blinds",
+        "weather",
+        "dimmers",
+        "thermometers",
+        "thermostats",
+        "analog",
+        "outputs",
+        "analog_outputs",
+        "settings",
+        "save",
     ]
     placeholders = result["description_placeholders"]
     assert placeholders["address"] == "192.0.2.10:1024"
@@ -142,7 +167,10 @@ async def test_buttons_and_sensors(hass: HomeAssistant, fake_nexo) -> None:
     await _pick(hass, flow_id, "buttons")
     await _pick(hass, flow_id, "add_button")
     result = await _submit(hass, flow_id, {"name": "Wicket", "command": "WK"})
-    assert result["description_placeholders"] == {"button_0": "Wicket", "button_0_info": "WK"}
+    assert result["description_placeholders"] == {
+        "button_0": "Wicket",
+        "button_0_info": "WK",
+    }
     result = await _pick(hass, flow_id, "logic")
     assert result["description_placeholders"]["buttons"] == "Wicket"
     await _pick(hass, flow_id, "back")
@@ -276,7 +304,9 @@ async def test_pin_is_masked_not_sent(hass: HomeAssistant, fake_nexo) -> None:
     assert "pw" not in suggested.values()
 
     # A new PIN replaces the stored one
-    await _submit(hass, flow_id, {"host": "192.0.2.10", "port": 1024, "password": "new"})
+    await _submit(
+        hass, flow_id, {"host": "192.0.2.10", "port": 1024, "password": "new"}
+    )
     await _pick(hass, flow_id, "save")
     await hass.async_block_till_done()
     assert entry.data["password"] == "new"
@@ -289,8 +319,11 @@ async def test_add_and_edit_valve(hass: HomeAssistant, fake_nexo) -> None:
     await _pick(hass, flow_id, "valves")
     await _pick(hass, flow_id, "add_valve")
     lawn = {
-        "name": "Lawn", "open_command": "PST", "close_command": "PPR",
-        "sections": ["S1", "S2"], "main_valve": "S1",
+        "name": "Lawn",
+        "open_command": "PST",
+        "close_command": "PPR",
+        "sections": ["S1", "S2"],
+        "main_valve": "S1",
     }
     result = await _submit(hass, flow_id, lawn)
     assert result["errors"] == {"main_valve": "main_valve_is_a_section"}
@@ -299,7 +332,8 @@ async def test_add_and_edit_valve(hass: HomeAssistant, fake_nexo) -> None:
     result = await _submit(hass, flow_id, {**lawn, "main_valve": "ZG"})
     assert result["menu_options"] == ["valve_0", "add_valve", "logic"]
     assert result["description_placeholders"] == {
-        "valve_0": "Lawn", "valve_0_info": "PST / PPR · S1, S2"
+        "valve_0": "Lawn",
+        "valve_0_info": "PST / PPR · S1, S2",
     }
     result = await _pick(hass, flow_id, "valve_0")
     assert result["step_id"] == "valve_0"
@@ -313,7 +347,6 @@ async def test_add_and_edit_valve(hass: HomeAssistant, fake_nexo) -> None:
 
 
 def test_sections_summary() -> None:
-    from custom_components.nexo.config_flow import _sections_summary
 
     six = [f"IRRIGATION S{i}" for i in range(1, 7)]
     assert _sections_summary(six) == "IRRIGATION S1 … S6"
@@ -327,7 +360,10 @@ async def test_menu_variant_when_not_answering(hass: HomeAssistant, fake_nexo) -
     entry.runtime_data.coordinator.last_update_success = False
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["step_id"] == "menu_offline"
-    assert result["description_placeholders"]["alert_open"] == '<ha-alert alert-type="warning">'
+    assert (
+        result["description_placeholders"]["alert_open"]
+        == '<ha-alert alert-type="warning">'
+    )
     result = await _pick(hass, result["flow_id"], "settings")
     assert result["step_id"] == "settings"
 
@@ -336,14 +372,23 @@ async def test_polling_settings(hass: HomeAssistant, fake_nexo) -> None:
     entry = await _setup(hass, {**OPTIONS, "scan_interval": 10})  # as saved by 0.2.x
     result = await hass.config_entries.options.async_init(entry.entry_id)
     placeholders = result["description_placeholders"]
-    assert (placeholders["interval_inputs"], placeholders["interval_outputs"],
-            placeholders["interval_lights"], placeholders["interval_measurements"]) == (
-        "5", "10", "10", "60")
+    assert (
+        placeholders["interval_inputs"],
+        placeholders["interval_outputs"],
+        placeholders["interval_lights"],
+        placeholders["interval_measurements"],
+    ) == ("5", "10", "10", "60")
     result = await _pick(hass, result["flow_id"], "settings")
-    result = await _submit(hass, result["flow_id"], {
-        "interval_inputs": 3, "interval_outputs": 10, "interval_lights": 7,
-        "interval_measurements": 300,
-    })
+    result = await _submit(
+        hass,
+        result["flow_id"],
+        {
+            "interval_inputs": 3,
+            "interval_outputs": 10,
+            "interval_lights": 7,
+            "interval_measurements": 300,
+        },
+    )
     result = await _pick(hass, result["flow_id"], "save")
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["interval_inputs"] == 3
@@ -359,19 +404,32 @@ async def test_analog_input_settings(hass: HomeAssistant, fake_nexo) -> None:
     assert result["menu_options"] == ["analog_pick", "analog_0", "back"]
     assert result["description_placeholders"]["analog_0"] == "HUMIDITY"
     placeholders = result["description_placeholders"]
-    assert (placeholders["analog_0_unit"], placeholders["analog_0_offset"]) == ("—", "+0")
+    assert (placeholders["analog_0_unit"], placeholders["analog_0_offset"]) == (
+        "—",
+        "+0",
+    )
     result = await _pick(hass, result["flow_id"], "analog_0")
     assert result["type"] is FlowResultType.FORM
     result = await _submit(hass, result["flow_id"], {"kind": "moisture", "offset": 2})
     placeholders = result["description_placeholders"]
-    assert (placeholders["analog_0_unit"], placeholders["analog_0_offset"]) == ("%", "+2")
+    assert (placeholders["analog_0_unit"], placeholders["analog_0_offset"]) == (
+        "%",
+        "+2",
+    )
     result = await _pick(hass, result["flow_id"], "back")
     result = await _pick(hass, result["flow_id"], "save")
-    assert entry.options["analog_settings"] == {"HUMIDITY": {"kind": "moisture", "offset": 2}}
+    assert entry.options["analog_settings"] == {
+        "HUMIDITY": {"kind": "moisture", "offset": 2}
+    }
 
 
-async def test_analog_default_and_deselected_leave_no_settings(hass: HomeAssistant, fake_nexo) -> None:
-    entry = await _setup(hass, {**OPTIONS, "analog_settings": {"HUMIDITY": {"kind": "percent", "offset": 0}}})
+async def test_analog_default_and_deselected_leave_no_settings(
+    hass: HomeAssistant, fake_nexo
+) -> None:
+    entry = await _setup(
+        hass,
+        {**OPTIONS, "analog_settings": {"HUMIDITY": {"kind": "percent", "offset": 0}}},
+    )
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await _pick(hass, result["flow_id"], "analog")
     result = await _pick(hass, result["flow_id"], "analog_0")
@@ -401,9 +459,15 @@ async def test_outputs_screen(hass: HomeAssistant, fake_nexo) -> None:
     result = await _pick(hass, flow_id, "outputs")
     assert sorted(_choices(result, "switches")) == ["S7", "VENT"]
     assert sorted(_choices(result, "output_sensors")) == ["S7", "VENT"]
-    result = await _submit(hass, flow_id, {
-        "switches": ["VENT"], "output_sensors": ["S7"], "excluded": [],
-    })
+    result = await _submit(
+        hass,
+        flow_id,
+        {
+            "switches": ["VENT"],
+            "output_sensors": ["S7"],
+            "excluded": [],
+        },
+    )
     assert result["description_placeholders"]["output_sensors"] == "1"
     await _pick(hass, flow_id, "save")
     assert entry.options["output_sensors"] == ["S7"]
@@ -417,16 +481,24 @@ def _choices(result, key: str) -> list[str]:
     raise KeyError(key)
 
 
-async def test_lighting_dimmers_and_thermometers(hass: HomeAssistant, fake_nexo) -> None:
+async def test_lighting_dimmers_and_thermometers(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     entry = await _setup(hass)  # the program Lawn uses ZG as its main valve
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
 
     result = await _pick(hass, flow_id, "lights")
     assert result["step_id"] == "lights"
     assert sorted(_choices(result, "lights")) == ["GATE PULSE", "L1"]
-    result = await _submit(hass, flow_id, {
-        "lights": ["L1"], "switches": [], "excluded": ["GATE PULSE"],
-    })
+    result = await _submit(
+        hass,
+        flow_id,
+        {
+            "lights": ["L1"],
+            "switches": [],
+            "excluded": ["GATE PULSE"],
+        },
+    )
     assert result["type"] is FlowResultType.MENU
 
     result = await _pick(hass, flow_id, "dimmers")
@@ -458,7 +530,11 @@ async def test_a_light_as_a_switch(hass: HomeAssistant, fake_nexo) -> None:
     ("step", "data", "resource"),
     [
         ("lights", {"lights": ["L1"], "switches": [], "excluded": ["L1"]}, "L1"),
-        ("outputs", {"switches": ["VENT"], "output_sensors": ["VENT"], "excluded": []}, "VENT"),
+        (
+            "outputs",
+            {"switches": ["VENT"], "output_sensors": ["VENT"], "excluded": []},
+            "VENT",
+        ),
     ],
 )
 async def test_one_role_per_resource(
@@ -478,9 +554,11 @@ async def test_one_role_per_resource(
 
 
 async def _pick_menu_after_fix(hass: HomeAssistant, flow_id: str, step: str) -> None:
-    empty = {"lights": [], "switches": [], "excluded": []} if step == "lights" else {
-        "switches": [], "output_sensors": [], "excluded": []
-    }
+    empty = (
+        {"lights": [], "switches": [], "excluded": []}
+        if step == "lights"
+        else {"switches": [], "output_sensors": [], "excluded": []}
+    )
     result = await _submit(hass, flow_id, empty)
     assert result["type"] is FlowResultType.MENU
 
@@ -488,20 +566,30 @@ async def _pick_menu_after_fix(hass: HomeAssistant, flow_id: str, step: str) -> 
 async def test_screens_edit_only_their_type(hass: HomeAssistant, fake_nexo) -> None:
     """switches and excluded hold lights and outputs: each screen keeps the
     other type's part."""
-    entry = await _setup(hass, {
-        **OPTIONS, "valves": [], "switches": ["ZG", "VENT"], "excluded": ["GATE PULSE", "S7"],
-    })
+    entry = await _setup(
+        hass,
+        {
+            **OPTIONS,
+            "valves": [],
+            "switches": ["ZG", "VENT"],
+            "excluded": ["GATE PULSE", "S7"],
+        },
+    )
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await _pick(hass, flow_id, "outputs")
     field = next(f for f in result["data_schema"].schema if str(f) == "switches")
     assert field.default() == ["VENT"]
-    await _submit(hass, flow_id, {"switches": [], "output_sensors": [], "excluded": ["S7"]})
+    await _submit(
+        hass, flow_id, {"switches": [], "output_sensors": [], "excluded": ["S7"]}
+    )
     await _pick(hass, flow_id, "save")
     assert entry.options["switches"] == ["ZG"]
     assert entry.options["excluded"] == ["GATE PULSE", "S7"]
 
 
-async def test_valve_form_hides_excluded_outputs(hass: HomeAssistant, fake_nexo) -> None:
+async def test_valve_form_hides_excluded_outputs(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     entry = await _setup(hass, {**OPTIONS, "valves": [], "excluded": ["GATE PULSE"]})
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     await _pick(hass, flow_id, "logic")
@@ -517,15 +605,28 @@ async def test_select_all_then_untick(hass: HomeAssistant, fake_nexo) -> None:
     await _pick(hass, flow_id, "lights")
     # Ticking "select all" saves nothing: the same form comes back, the first
     # field holding everything the other two do not
-    result = await _submit(hass, flow_id, {
-        "lights": [], "switches": [], "excluded": ["GATE PULSE"], "select_all": True,
-    })
+    result = await _submit(
+        hass,
+        flow_id,
+        {
+            "lights": [],
+            "switches": [],
+            "excluded": ["GATE PULSE"],
+            "select_all": True,
+        },
+    )
     assert result["step_id"] == "lights"
     field = next(f for f in result["data_schema"].schema if str(f) == "lights")
     assert sorted(field.default()) == ["L1", "ZG"]
-    result = await _submit(hass, flow_id, {
-        "lights": ["L1"], "switches": [], "excluded": ["GATE PULSE"],
-    })  # untick ZG
+    result = await _submit(
+        hass,
+        flow_id,
+        {
+            "lights": ["L1"],
+            "switches": [],
+            "excluded": ["GATE PULSE"],
+        },
+    )  # untick ZG
     assert result["type"] is FlowResultType.MENU
     await _pick(hass, flow_id, "save")
     assert entry.options["lights"] == ["L1"]
@@ -537,12 +638,22 @@ async def test_read_only_and_never_offered_settle_on_read_only(
     """Before 0.11.1 an output could be read and also never offered (the
     sleep-mode output). The screen shows it read only and saving takes it
     out of never offered - the sensor stays."""
-    entry = await _setup(hass, {
-        **OPTIONS, "valves": [], "output_sensors": ["S7"], "excluded": ["S7", "GATE PULSE"],
-    })
+    entry = await _setup(
+        hass,
+        {
+            **OPTIONS,
+            "valves": [],
+            "output_sensors": ["S7"],
+            "excluded": ["S7", "GATE PULSE"],
+        },
+    )
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await _pick(hass, flow_id, "outputs")
-    defaults = {str(f): f.default() for f in result["data_schema"].schema if str(f) != "select_all"}
+    defaults = {
+        str(f): f.default()
+        for f in result["data_schema"].schema
+        if str(f) != "select_all"
+    }
     assert defaults == {"excluded": [], "output_sensors": ["S7"], "switches": []}
     await _submit(hass, flow_id, defaults)
     await _pick(hass, flow_id, "save")
@@ -552,43 +663,65 @@ async def test_read_only_and_never_offered_settle_on_read_only(
     assert hass.states.get("binary_sensor.nexo_s7")
 
 
-async def test_never_offered_left_out_of_controlled_fields(hass: HomeAssistant, fake_nexo) -> None:
+async def test_never_offered_left_out_of_controlled_fields(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     """Top down, each list without what the fields above hold."""
-    entry = await _setup(hass, {**OPTIONS, "valves": [], "excluded": ["VENT", "GATE PULSE"]})
+    entry = await _setup(
+        hass, {**OPTIONS, "valves": [], "excluded": ["VENT", "GATE PULSE"]}
+    )
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await _pick(hass, flow_id, "outputs")
     assert "VENT" not in _choices(result, "switches")
     assert "VENT" not in _choices(result, "output_sensors")
     assert "VENT" in _choices(result, "excluded")
-    await _submit(hass, flow_id, {"switches": [], "output_sensors": [], "excluded": ["VENT"]})
+    await _submit(
+        hass, flow_id, {"switches": [], "output_sensors": [], "excluded": ["VENT"]}
+    )
     result = await _pick(hass, flow_id, "lights")
     assert "GATE PULSE" not in _choices(result, "lights")
     assert "GATE PULSE" not in _choices(result, "switches")
 
 
-async def test_each_field_lists_what_is_not_above(hass: HomeAssistant, fake_nexo) -> None:
-    entry = await _setup(hass, {**OPTIONS, "valves": [], "output_sensors": ["S7"], "switches": ["ZG"]})
+async def test_each_field_lists_what_is_not_above(
+    hass: HomeAssistant, fake_nexo
+) -> None:
+    entry = await _setup(
+        hass, {**OPTIONS, "valves": [], "output_sensors": ["S7"], "switches": ["ZG"]}
+    )
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await _pick(hass, flow_id, "outputs")
     assert sorted(_choices(result, "output_sensors")) == ["S1", "S2", "S7", "VENT"]
     assert sorted(_choices(result, "switches")) == ["S1", "S2", "VENT"]
-    await _submit(hass, flow_id, {"excluded": [], "output_sensors": ["S7"], "switches": []})
+    await _submit(
+        hass, flow_id, {"excluded": [], "output_sensors": ["S7"], "switches": []}
+    )
     result = await _pick(hass, flow_id, "lights")
-    assert sorted(_choices(result, "lights")) == ["GATE PULSE", "L1"]  # ZG is a switch above
+    assert sorted(_choices(result, "lights")) == [
+        "GATE PULSE",
+        "L1",
+    ]  # ZG is a switch above
 
 
-async def test_resource_added_after_setup_is_offered(hass: HomeAssistant, fake_nexo) -> None:
+async def test_resource_added_after_setup_is_offered(
+    hass: HomeAssistant, fake_nexo
+) -> None:
     """Options read each type from the central unit again once per flow: an input
     wired in after setup is offered without reloading the integration."""
-    from custom_components.nexo.nexo_client import ImportTypes
 
     entry = await _setup(hass, options={})
-    fake_nexo.listing[ImportTypes.SENSOR] = [*fake_nexo.listing[ImportTypes.SENSOR], "REED NEW"]
+    fake_nexo.listing[ImportTypes.SENSOR] = [
+        *fake_nexo.listing[ImportTypes.SENSOR],
+        "REED NEW",
+    ]
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
     result = await _pick(hass, flow_id, "sensors")
     assert "REED NEW" in _choices(result, "binary_sensors")
     # Within one flow the type is read once: back to the menu and in again
-    fake_nexo.listing[ImportTypes.SENSOR] = [*fake_nexo.listing[ImportTypes.SENSOR], "REED LATER"]
+    fake_nexo.listing[ImportTypes.SENSOR] = [
+        *fake_nexo.listing[ImportTypes.SENSOR],
+        "REED LATER",
+    ]
     await _submit(hass, flow_id, {"binary_sensors": []})
     result = await _pick(hass, flow_id, "sensors")
     assert "REED LATER" not in _choices(result, "binary_sensors")

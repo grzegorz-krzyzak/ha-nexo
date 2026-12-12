@@ -23,9 +23,15 @@ async def async_setup_entry(
     names = entry.runtime_data.options.get(OPT_SWITCHES, [])
     # A switch is set on the screen of its resource type: lighting outputs on
     # Lighting, outputs on Outputs - and is grouped the same way
-    lighting = set(await coordinator.hub.async_resources(ImportTypes.LIGHT)) if names else set()
+    lighting = (
+        set(await coordinator.hub.async_resources(ImportTypes.LIGHT))
+        if names
+        else set()
+    )
     async_add_entities(
-        NexoSwitch(coordinator, "switch", name, "lights" if name in lighting else "outputs")
+        NexoSwitch(
+            coordinator, "switch", name, "lights" if name in lighting else "outputs"
+        )
         for name in names
     )
 

@@ -1,0 +1,26 @@
+# Lint and format: ruff, with the rule families Home Assistant core uses (a subset of its list)
+[tool.ruff]
+target-version = "py313"
+required-version = ">=0.17"
+
+[tool.ruff.lint]
+select = [
+    "ASYNC", "B", "BLE", "C4", "E", "F", "G", "I", "LOG", "PERF", "PIE", "PL", "PT", "RET",
+    "RUF", "SIM", "T20", "TRY", "UP", "W",
+]
+ignore = [
+    "E501",     # line length: the formatter decides
+    "PLR0911", "PLR0912", "PLR0913", "PLR0915",  # too many returns / branches / arguments / statements (as core)
+    "PLR2004",  # magic values (as core)
+    "TRY003",   # long messages in exceptions (as core)
+    "PLR0917",  # too many positional arguments (as core)
+    "PT011",    # pytest.raises without match (as core)
+    "PT018",    # composite assertions (as core)
+    "RUF012",   # mutable class attributes: Home Assistant's _attr_ defaults (as core)
+    "TRY400",   # logging.error in an except block - a message, not a traceback (as core)
+]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components.nexo"]
+combine-as-imports = true

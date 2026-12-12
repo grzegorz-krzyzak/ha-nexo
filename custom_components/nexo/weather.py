@@ -33,7 +33,13 @@ AURA_BITS: dict[str, int] = {
 SUN_BYTES: dict[str, int] = {"west": 24, "south": 16, "east": 8}
 
 # The keys of the station's sensors (entity unique ids end with them)
-SENSOR_KEYS = ("temperature", "daylight", "wind_speed", *(f"sun_{d}" for d in SUN_BYTES), "aura")
+SENSOR_KEYS = (
+    "temperature",
+    "daylight",
+    "wind_speed",
+    *(f"sun_{d}" for d in SUN_BYTES),
+    "aura",
+)
 
 
 def temperature_celsius(state: int) -> float:

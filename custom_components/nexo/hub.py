@@ -25,7 +25,9 @@ class NexoHub:
     lock here.
     """
 
-    def __init__(self, hass: HomeAssistant, host: str, port: int, password: str) -> None:
+    def __init__(
+        self, hass: HomeAssistant, host: str, port: int, password: str
+    ) -> None:
         self.hass = hass
         self.host = host
         self.port = port
@@ -100,4 +102,3 @@ class NexoHub:
         if refresh or self._thermostats is None:
             self._thermostats = await self.async_call(self.client.list_thermostats)
         return self._thermostats
-

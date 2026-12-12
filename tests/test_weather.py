@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+import pytest
 
 from custom_components.nexo import weather
 from custom_components.nexo.nexo_client import ImportTypes
@@ -31,7 +31,9 @@ def test_temperature_in_tenths_of_a_kelvin(state: int, celsius: float) -> None:
 
 def test_sun_from_three_sides() -> None:
     assert {d: weather.sun_klx(0x40572400, d) for d in weather.SUN_BYTES} == {
-        "west": 64, "south": 87, "east": 36,
+        "west": 64,
+        "south": 87,
+        "east": 36,
     }
 
 
@@ -62,33 +64,48 @@ async def test_entities_on_their_own_device(hass: HomeAssistant, fake_nexo) -> N
             "binary_sensor.weather_station_rain",
         )
     }
-    assert states == {
-        "sensor.weather_station_temperature": "28.8",
-        "sensor.weather_station_daylight": "999",
-        "sensor.weather_station_wind_speed": "0.0",  # km/h, Home Assistant's metric default
-        "sensor.weather_station_sun_south": "87",
-        "binary_sensor.weather_station_sunny": "on",
-        "binary_sensor.weather_station_calm": "on",
-        "binary_sensor.weather_station_strong_wind": "off",
-        "binary_sensor.weather_station_rain": "off",
-    }
-    assert hass.states.get("binary_sensor.weather_station_rain").attributes["device_class"] == "moisture"
-    assert "device_class" not in hass.states.get("binary_sensor.weather_station_strong_wind").attributes
+    assert (
+        states
+        == {
+            "sensor.weather_station_temperature": "28.8",
+            "sensor.weather_station_daylight": "999",
+            "sensor.weather_station_wind_speed": "0.0",  # km/h, Home Assistant's metric default
+            "sensor.weather_station_sun_south": "87",
+            "binary_sensor.weather_station_sunny": "on",
+            "binary_sensor.weather_station_calm": "on",
+            "binary_sensor.weather_station_strong_wind": "off",
+            "binary_sensor.weather_station_rain": "off",
+        }
+    )
+    assert (
+        hass.states.get("binary_sensor.weather_station_rain").attributes["device_class"]
+        == "moisture"
+    )
+    assert (
+        "device_class"
+        not in hass.states.get("binary_sensor.weather_station_strong_wind").attributes
+    )
     registry = dr.async_get(hass)
     device = registry.async_get_device_by_identifier(
         ("nexo", f"{entry.entry_id}_weather_station"), entry.entry_id
     )
-    central = registry.async_get_device_by_identifier(("nexo", entry.entry_id), entry.entry_id)
+    central = registry.async_get_device_by_identifier(
+        ("nexo", entry.entry_id), entry.entry_id
+    )
     assert device.via_device_id == central.id
 
 
-async def test_readings_follow_the_measurements(hass: HomeAssistant, fake_nexo, freezer) -> None:
+async def test_readings_follow_the_measurements(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
     await _setup(hass, WEATHER)
     fake_nexo.states["SP:Aura"] = 0b10000000  # rain
     fake_nexo.states["SP:Wiatr"] = 57
     await _tick(hass, freezer, 60)
     assert hass.states.get("binary_sensor.weather_station_rain").state == "on"
-    assert hass.states.get("sensor.weather_station_wind_speed").state == "20.52"  # 5.7 m/s
+    assert (
+        hass.states.get("sensor.weather_station_wind_speed").state == "20.52"
+    )  # 5.7 m/s
 
 
 async def test_nothing_without_the_option(hass: HomeAssistant, fake_nexo) -> None:
@@ -99,9 +116,13 @@ async def test_nothing_without_the_option(hass: HomeAssistant, fake_nexo) -> Non
 async def test_options_switch(hass: HomeAssistant, fake_nexo) -> None:
     entry = await _setup(hass, OPTIONS)
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
-    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "weather"})
+    result = await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": "weather"}
+    )
     assert result["step_id"] == "weather"
-    await hass.config_entries.options.async_configure(flow_id, {"weather_station": True})
+    await hass.config_entries.options.async_configure(
+        flow_id, {"weather_station": True}
+    )
     await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "save"})
     assert entry.options["weather_station"] == STATION
 
@@ -110,7 +131,9 @@ async def test_options_without_a_station(hass: HomeAssistant, fake_nexo) -> None
     del fake_nexo.listing[ImportTypes.WEATHER_STATION]
     entry = await _setup(hass, OPTIONS)
     flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
-    result = await hass.config_entries.options.async_configure(flow_id, {"next_step_id": "weather"})
+    result = await hass.config_entries.options.async_configure(
+        flow_id, {"next_step_id": "weather"}
+    )
     assert result["errors"] == {"base": "no_weather_station"}
     result = await hass.config_entries.options.async_configure(flow_id, {})
     assert result["type"] == "menu"

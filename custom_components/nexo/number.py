@@ -59,5 +59,7 @@ class NexoAnalogOutput(NexoSwitchedEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self._async_command(
-            self.coordinator.hub.client.set_analog_level, self.resource, percent_level(value)
+            self.coordinator.hub.client.set_analog_level,
+            self.resource,
+            percent_level(value),
         )

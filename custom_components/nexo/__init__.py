@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 import logging
 from typing import Any
-from collections.abc import Mapping
-from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, Platform
@@ -19,14 +19,13 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.event import async_track_time_interval
 
+from . import weather
 from .const import (
     DEFAULT_PORT,
     DOMAIN,
-    KEEPALIVE_CHECK,
     ITEM_ID,
+    KEEPALIVE_CHECK,
     MANUFACTURER,
-    entry_title,
-    is_default_title,
     OPT_ANALOG_OUTPUTS,
     OPT_ANALOG_SENSORS,
     OPT_BINARY_SENSORS,
@@ -44,14 +43,14 @@ from .const import (
     OPT_WEATHER,
     PARTITION_NAME,
     THERMOSTAT_NAME,
+    entry_title,
+    is_default_title,
 )
-from . import weather
 from .coordinator import NexoCoordinator
 from .hub import NexoHub
 from .names import shared_names, used_names
-from .nexo_client import ImportTypes
+from .nexo_client import ImportTypes, NexoAuthError, NexoError
 from .roles import resolve_roles
-from .nexo_client import NexoAuthError, NexoError
 
 PLATFORMS = [
     Platform.ALARM_CONTROL_PANEL,
@@ -84,7 +83,9 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass: HomeAssistant, entry: NexoConfigEntry) -> bool:
     host = entry.data[CONF_HOST]
     port = entry.data.get(CONF_PORT, DEFAULT_PORT)
-    if is_default_title(entry.title, host, port) and entry.title != entry_title(host, port):
+    if is_default_title(entry.title, host, port) and entry.title != entry_title(
+        host, port
+    ):
         hass.config_entries.async_update_entry(entry, title=entry_title(host, port))
 
     hub = NexoHub(hass, host, port, entry.data[CONF_PASSWORD])
@@ -113,7 +114,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NexoConfigEntry) -> bool
 
     entry.async_on_unload(
         async_track_time_interval(
-            hass, _async_keepalive, timedelta(seconds=KEEPALIVE_CHECK),
+            hass,
+            _async_keepalive,
+            timedelta(seconds=KEEPALIVE_CHECK),
             cancel_on_shutdown=True,
         )
     )
@@ -138,7 +141,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return False  # from a newer version: nothing to do it with
     if entry.minor_version < 2:
         options = dict(entry.options)
-        for key, dropped in ((OPT_COVERS, _DROPPED_COVER_KEYS), (OPT_VALVES, _DROPPED_VALVE_KEYS)):
+        for key, dropped in (
+            (OPT_COVERS, _DROPPED_COVER_KEYS),
+            (OPT_VALVES, _DROPPED_VALVE_KEYS),
+        ):
             if key in options:
                 options[key] = [
                     {k: v for k, v in item.items() if k not in dropped}
@@ -204,7 +210,10 @@ def _remove_deselected_entities(
         *(f"light_{name}" for name in options.get(OPT_LIGHTS, [])),
         *(f"dimmer_{name}" for name in options.get(OPT_DIMMERS, [])),
         *(f"switch_{name}" for name in options.get(OPT_SWITCHES, [])),
-        *(f"thermostat_{item[THERMOSTAT_NAME]}" for item in options.get(OPT_THERMOSTATS, [])),
+        *(
+            f"thermostat_{item[THERMOSTAT_NAME]}"
+            for item in options.get(OPT_THERMOSTATS, [])
+        ),
         *(f"cover_{item[ITEM_ID]}" for item in options.get(OPT_COVERS, [])),
         *(f"button_{item[ITEM_ID]}" for item in options.get(OPT_BUTTONS, [])),
         *(f"valve_{item[ITEM_ID]}" for item in options.get(OPT_VALVES, [])),
@@ -227,7 +236,9 @@ def _remove_deselected_entities(
 
 
 def _report_role_conflicts(
-    hass: HomeAssistant, entry: NexoConfigEntry, conflicts: dict[str, tuple[str, list[str]]]
+    hass: HomeAssistant,
+    entry: NexoConfigEntry,
+    conflicts: dict[str, tuple[str, list[str]]],
 ) -> None:
     """A warning and a repair issue while the stored options give a resource
     two roles; the issue goes once they are fixed."""
@@ -238,7 +249,10 @@ def _report_role_conflicts(
     for name, (kept, dropped) in conflicts.items():
         _LOGGER.warning(
             "%s is set as %s and as %s in the options; using %s only",
-            name, kept, ", ".join(dropped), kept,
+            name,
+            kept,
+            ", ".join(dropped),
+            kept,
         )
     ir.async_create_issue(
         hass,
@@ -256,7 +270,10 @@ def _report_role_conflicts(
 
 
 async def _async_check_names(
-    hass: HomeAssistant, entry: NexoConfigEntry, hub: NexoHub, options: Mapping[str, Any]
+    hass: HomeAssistant,
+    entry: NexoConfigEntry,
+    hub: NexoHub,
+    options: Mapping[str, Any],
 ) -> None:
     """Every type listed one at a time, so polling and commands go in between;
     a repair issue for used names another type shares (names.py)."""
@@ -274,7 +291,8 @@ async def _async_check_names(
     for name, types in shared.items():
         _LOGGER.warning(
             "%s is the name of resources of types %s; reads by name may get the wrong one",
-            name, ", ".join(types),
+            name,
+            ", ".join(types),
         )
     ir.async_create_issue(
         hass,
@@ -284,6 +302,8 @@ async def _async_check_names(
         severity=ir.IssueSeverity.WARNING,
         translation_key="name_shared",
         translation_placeholders={
-            "resources": ", ".join(f"{n} ({', '.join(t)})" for n, t in sorted(shared.items()))
+            "resources": ", ".join(
+                f"{n} ({', '.join(t)})" for n, t in sorted(shared.items())
+            )
         },
     )

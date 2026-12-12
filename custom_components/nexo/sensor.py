@@ -19,7 +19,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import NexoConfigEntry
+from . import NexoConfigEntry, weather
 from .const import (
     ANALOG_KIND,
     ANALOG_KIND_RAW,
@@ -30,7 +30,6 @@ from .const import (
     OPT_WEATHER,
 )
 from .coordinator import NexoCoordinator
-from . import weather
 from .entity import NexoResourceEntity, NexoWeatherEntity, thermometer_celsius
 
 
@@ -116,7 +115,9 @@ class NexoAnalogSensor(NexoResourceEntity, SensorEntity):
         return value
 
 
-def _weather_sensors(coordinator: NexoCoordinator, names: list[str]) -> list[SensorEntity]:
+def _weather_sensors(
+    coordinator: NexoCoordinator, names: list[str]
+) -> list[SensorEntity]:
     if len(names) != weather.RESOURCES:
         return []
     return [
