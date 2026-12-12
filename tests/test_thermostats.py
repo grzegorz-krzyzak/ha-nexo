@@ -299,6 +299,33 @@ def test_thermostat_written_in_tenths_with_the_active_flag(client) -> None:
     assert card.sent == ["system C 'TRS ATTIC' 47105", "system C 'TRS ATTIC' 47360"]
 
 
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda c: c.set_thermostat(True, "TRS ATTIC"),
+        lambda c: c.set_thermostat(21.5, "TRS ATTIC"),
+        lambda c: c.set_thermostat("21", "TRS ATTIC"),
+        lambda c: c.write_thermostat("TRS ATTIC", True, True),
+        lambda c: c.write_thermostat("TRS ATTIC", "18.4", True),
+    ],
+)
+def test_thermostat_threshold_of_a_wrong_type(client, call) -> None:
+    """A threshold that is not a number (a bool neither) is a TypeError, and nothing is sent."""
+    card = Commands()
+    with patch.object(client, "_command_retrying", card), pytest.raises(TypeError):
+        call(client)
+    assert card.sent == []
+
+
+@pytest.mark.parametrize("threshold", [-0.1, 6553.6])
+def test_thermostat_threshold_out_of_range(client, threshold) -> None:
+    """A threshold outside what the command carries is a ValueError, and nothing is sent."""
+    card = Commands()
+    with patch.object(client, "_command_retrying", card), pytest.raises(ValueError):
+        client.write_thermostat("TRS ATTIC", threshold, True)
+    assert card.sent == []
+
+
 def test_thermostat_list_entries(client) -> None:
     card = Commands(
         [
