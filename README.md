@@ -526,4 +526,4 @@ python -m pytest -q
 ## Credits
 
 The client is a rewrite of `pyNexo.py` from
-[Tymec/NexoAPI](https://github.com/Tymec/NexoAPI) (MIT). See `LICENSE`.
+[Tymec/NexoAPI](https://github.com/Tymec/NexoAPI) (MIT). See `NOTICE`.
