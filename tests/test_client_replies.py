@@ -9,7 +9,9 @@ import pytest
 from custom_components.nexo.nexo_client import (
     NexoClient,
     NexoCommandError,
+    NexoConnectionError,
     NexoProtocolError,
+    NexoTimeoutError,
 )
 
 EMPTY = NexoClient.RESPONSE_PREFIX
@@ -124,3 +126,35 @@ def test_two_foreign_replies_in_a_row_fail_as_before(client):
     ):
         client.get_state("KON GARAGE DOOR")
     assert len(card.sent) == 2  # asked twice, never a third time
+
+
+def test_lost_connections_are_counted(client) -> None:
+    """For the diagnostics: each attempt that lost the connection, a retried one too, and each login."""
+    with (
+        patch.object(client, "connect"),
+        patch.object(
+            client, "_command", side_effect=[NexoConnectionError("gone"), "pong"]
+        ),
+    ):
+        client._command_retrying("ping")
+    assert client.connection_failures == 1
+    with (
+        patch.object(client, "connect"),
+        patch.object(client, "_command", side_effect=NexoTimeoutError("late")),
+        pytest.raises(NexoConnectionError),
+    ):
+        client._command_once("arm")
+    assert client.connection_failures == 2
+
+
+def test_logins_are_counted(client) -> None:
+    with (
+        patch("custom_components.nexo.nexo_client.socket.create_connection"),
+        patch.object(client, "_read_frame", return_value="Nexo 5.53"),
+        patch.object(client, "_negotiate_encryption"),
+        patch.object(client, "_authenticate"),
+        patch.object(client, "_drain_queue"),
+    ):
+        client.connect()
+        client.connect()
+    assert client.connections == 2

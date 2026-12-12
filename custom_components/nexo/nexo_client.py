@@ -276,8 +276,8 @@ class NexoClient:
         # Replies that named another resource, asked again (get_state); a counter
         # for the debug log, to see how often it happens at home
         self.reply_mismatches = 0
-        # For the diagnostics: logins (the first one included) and commands
-        # that lost the connection, retried or not
+        # For the diagnostics: logins (the first one included) and command
+        # attempts that lost the connection - each retry counts
         self.connections = 0
         self.connection_failures = 0
 

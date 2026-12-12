@@ -14,6 +14,7 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant.common import async_fire_time_changed
 from pytest_homeassistant.components.diagnostics import (
+    _get_diagnostics_for_config_entry,
     get_diagnostics_for_config_entry,
 )
 
@@ -92,19 +93,44 @@ async def test_the_central_unit_and_the_roles(
     )
 
 
-async def test_nothing_private(hass: HomeAssistant, hass_client, fake_nexo) -> None:
-    entry = await _setup(hass)
-    data = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+async def test_nothing_private(
+    hass: HomeAssistant, hass_client, fake_nexo, freezer
+) -> None:
+    """The whole file - Home Assistant's part with the Repairs notices too - after a poll failed on a
+    named resource: no address, password or name, not even inside a longer string."""
+    options = {**OPTIONS, "lights": ["L1"], "switches": ["L1"]}  # a Repairs notice
+    entry = await _setup(hass, options)
+    answer = fake_nexo.get_state
 
-    text = json.dumps(data)
+    def down(name: str) -> int:
+        raise NexoConnectionError(f"gone while reading {name}")
+
+    fake_nexo.get_state = down
+    freezer.tick(timedelta(seconds=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    fake_nexo.get_state = answer
+    freezer.tick(timedelta(seconds=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    file = await _get_diagnostics_for_config_entry(hass, hass_client, entry)
+    data = file["data"]
+    assert data["central_unit"]["last_error"] == "UpdateFailed"
+    assert data["central_unit"]["last_error_cause"] == "NexoConnectionError"
+    assert file["issues"]
+
+    text = json.dumps(file, ensure_ascii=False)
     for private in ("192.0.2.10", '"pw"', "1024"):
         assert private not in text
     names = (
-        _strings(OPTIONS)
+        _strings(options)
         | set(fake_nexo.states)
         | {name for names in fake_nexo.listing.values() for name in names}
     )
-    assert not names & _tokens(data)
+    assert not names & _tokens(file)
+    # Inside a longer string: the names long enough not to match by chance
+    assert not [name for name in names if len(name) > 3 and name in text]
 
 
 async def test_a_lost_connection_is_counted_across_the_reload(
