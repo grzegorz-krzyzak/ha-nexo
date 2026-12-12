@@ -511,6 +511,15 @@ reconnect. So once the connection has been quiet for 3 s the integration
 sends a `ping`, which the card answers itself without involving the central
 unit.
 
+## Reporting a bug
+
+Open an issue on GitHub and attach the integration's diagnostics: *Settings → Devices & services → Nexwell Nexo
+→ ⋮ → Download diagnostics*. The file holds the central unit's firmware, how the connection went since Home
+Assistant started (logins, lost connections, polling cycles with no answer, reloads), the polling intervals and
+how many resources each role holds. It never holds the central unit's address or password, nor the name of any
+resource. Home Assistant adds the integration's open Repairs notices to it, and those list resource names (a
+name shared by two resources, a resource picked for two roles) - look the file through before you attach it.
+
 ## Tests
 
 Run on every push (GitHub Actions): ruff (lint and format, `pyproject.toml`), mypy, Home Assistant's validation

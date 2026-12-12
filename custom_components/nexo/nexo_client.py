@@ -276,6 +276,10 @@ class NexoClient:
         # Replies that named another resource, asked again (get_state); a counter
         # for the debug log, to see how often it happens at home
         self.reply_mismatches = 0
+        # For the diagnostics: logins (the first one included) and commands
+        # that lost the connection, retried or not
+        self.connections = 0
+        self.connection_failures = 0
 
         if auto_connect:
             self.connect()
@@ -329,6 +333,7 @@ class NexoClient:
             self._negotiate_encryption()
             self._authenticate()
             self._drain_queue()
+            self.connections += 1
             log.info("Connected to Nexo central unit at %s:%s", self.host, self.port)
 
     def disconnect(self) -> None:
@@ -488,6 +493,7 @@ class NexoClient:
                     return self._command(command)
             except (NexoConnectionError, NexoTimeoutError) as exc:
                 last = exc
+                self.connection_failures += 1
                 if attempt < self.retries:
                     log.warning(
                         "Command %r failed (%s) - retrying (%d/%d)",
@@ -516,6 +522,7 @@ class NexoClient:
             try:
                 return self._command(command)
             except (NexoConnectionError, NexoTimeoutError) as exc:
+                self.connection_failures += 1
                 self._close_socket()
                 raise NexoConnectionError(
                     f"Command {label!r} not confirmed; not sent again"

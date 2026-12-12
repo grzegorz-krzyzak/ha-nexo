@@ -18,6 +18,7 @@ from homeassistant.helpers import (
     issue_registry as ir,
 )
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util.hass_dict import HassKey
 
 from . import weather
 from .const import (
@@ -47,7 +48,7 @@ from .const import (
     is_default_title,
 )
 from .coordinator import NexoCoordinator
-from .hub import NexoHub
+from .hub import ConnectionStats, NexoHub
 from .names import shared_names, used_names
 from .nexo_client import ImportTypes, NexoAuthError, NexoError
 from .roles import resolve_roles
@@ -77,6 +78,9 @@ class NexoData:
 
 NexoConfigEntry = ConfigEntry[NexoData]
 
+# Each entry's connection counts, kept across its reloads (diagnostics.py)
+CONNECTION_STATS: HassKey[dict[str, ConnectionStats]] = HassKey(DOMAIN)
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -88,12 +92,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: NexoConfigEntry) -> bool
     ):
         hass.config_entries.async_update_entry(entry, title=entry_title(host, port))
 
-    hub = NexoHub(hass, host, port, entry.data[CONF_PASSWORD])
+    stats = hass.data.setdefault(CONNECTION_STATS, {}).setdefault(
+        entry.entry_id, ConnectionStats()
+    )
+    hub = NexoHub(hass, host, port, entry.data[CONF_PASSWORD], stats)
     try:
         await hub.async_connect()
     except NexoAuthError as err:
+        stats.setup_failures += 1
         raise ConfigEntryAuthFailed(str(err)) from err
     except NexoError as err:
+        stats.setup_failures += 1
         raise ConfigEntryNotReady(str(err)) from err
 
     options, conflicts = resolve_roles(entry.options)
@@ -102,6 +111,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NexoConfigEntry) -> bool
     try:
         await coordinator.async_config_entry_first_refresh()
     except ConfigEntryNotReady:
+        stats.setup_failures += 1
         await hub.async_disconnect()
         raise
 
@@ -159,6 +169,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: NexoConfigEntry) -> boo
     if unloaded:
         await entry.runtime_data.hub.async_disconnect()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    hass.data.get(CONNECTION_STATS, {}).pop(entry.entry_id, None)
 
 
 async def _async_register_device(

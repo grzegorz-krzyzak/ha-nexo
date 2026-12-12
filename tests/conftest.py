@@ -114,6 +114,11 @@ class FakeNexo:
             side_effect=lambda name: self._thermostat(name, active=0)
         )
         self.disconnect = MagicMock()
+        # NexoClient's counts for the diagnostics: one login, nothing lost
+        self.is_connected = True
+        self.connections = 1
+        self.connection_failures = 0
+        self.reply_mismatches = 0
 
     def ping(self) -> bool:
         return True

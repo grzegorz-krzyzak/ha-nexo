@@ -215,6 +215,7 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
             data = await self._async_poll(due)
         except UpdateFailed:
             self._failed_cycles += 1
+            self.hub.stats.failed_polling_cycles += 1
             if self._failed_cycles == FAILED_CYCLES_BEFORE_RELOAD:
                 # Setting up again fails while the central unit is away, and
                 # Home Assistant then shows the entry as retrying - visible on
@@ -223,6 +224,7 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
                     "No answer from the central unit in %d polling cycles; reloading",
                     self._failed_cycles,
                 )
+                self.hub.stats.reloads_after_no_answer += 1
                 self.hass.config_entries.async_schedule_reload(
                     self.config_entry.entry_id
                 )
