@@ -13,7 +13,11 @@ import pytest
 from custom_components.nexo import config_flow
 from custom_components.nexo.config_flow import PIN_MASK, _sections_summary
 from custom_components.nexo.const import DOMAIN
-from custom_components.nexo.nexo_client import ImportTypes, NexoAuthError
+from custom_components.nexo.nexo_client import (
+    ImportTypes,
+    NexoAuthError,
+    NexoProtocolError,
+)
 
 from .test_init import OPTIONS, _setup
 
@@ -42,6 +46,39 @@ async def test_user_flow_bad_password(hass: HomeAssistant, fake_nexo) -> None:
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_user_flow_unknown_greeting(
+    hass: HomeAssistant, fake_nexo, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An older card's greeting (issue #1): its own error in the form, the answer in the log."""
+    config_flow.NexoClient.side_effect = NexoProtocolError(
+        "Unexpected greeting from 192.0.2.10:1024: 'Welcome to AISIS server.'"
+    )
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown_response"}
+    assert "Welcome to AISIS server." in caplog.text
+    assert USER_INPUT["password"] not in caplog.text
+
+
+async def test_user_flow_cannot_connect_logged(
+    hass: HomeAssistant, fake_nexo, caplog: pytest.LogCaptureFixture
+) -> None:
+    config_flow.NexoClient.side_effect = OSError("No route to host")
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], USER_INPUT
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert "No route to host" in caplog.text
 
 
 async def _pick(hass: HomeAssistant, flow_id: str, step: str):

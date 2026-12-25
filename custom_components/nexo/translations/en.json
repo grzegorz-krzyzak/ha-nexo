@@ -38,6 +38,7 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to the central unit.",
+      "unknown_response": "The central unit answered in a way the integration does not know. See the Home Assistant log for details.",
       "invalid_auth": "The central unit rejected the password."
     },
     "abort": {
@@ -1795,6 +1796,7 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to the central unit.",
+      "unknown_response": "The central unit answered in a way the integration does not know. See the Home Assistant log for details.",
       "invalid_auth": "The central unit rejected the password.",
       "already_configured": "Another entry already uses this address.",
       "command_empty": "The command must not be empty.",

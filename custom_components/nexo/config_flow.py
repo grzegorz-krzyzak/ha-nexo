@@ -104,6 +104,7 @@ from .nexo_client import (
     NexoAuthError,
     NexoClient,
     NexoError,
+    NexoProtocolError,
     ThermostatInfo,
 )
 
@@ -202,7 +203,12 @@ async def _validate(
         await hass.async_add_executor_job(_check_login, host, port, password)
     except NexoAuthError:
         return {"base": "invalid_auth"}
-    except (NexoError, OSError):
+    except NexoProtocolError as err:
+        # An answer the client does not know - e.g. an older central unit or card: the log says what it was
+        _LOGGER.warning("The central unit answered in an unknown way: %s", err)
+        return {"base": "unknown_response"}
+    except (NexoError, OSError) as err:
+        _LOGGER.warning("Cannot connect to the central unit: %s", err)
         return {"base": "cannot_connect"}
     return {}
 

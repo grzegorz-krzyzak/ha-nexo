@@ -38,6 +38,7 @@
     },
     "error": {
       "cannot_connect": "Nie można połączyć się z centralą.",
+      "unknown_response": "Centrala odpowiedziała w sposób, którego integracja nie zna. Szczegóły znajdziesz w logu Home Assistanta.",
       "invalid_auth": "Centrala odrzuciła hasło."
     },
     "abort": {
@@ -1795,6 +1796,7 @@
     },
     "error": {
       "cannot_connect": "Nie można połączyć się z centralą.",
+      "unknown_response": "Centrala odpowiedziała w sposób, którego integracja nie zna. Szczegóły znajdziesz w logu Home Assistanta.",
       "invalid_auth": "Centrala odrzuciła hasło.",
       "already_configured": "Ten adres jest już używany przez inny wpis.",
       "command_empty": "Komenda nie może być pusta.",

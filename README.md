@@ -43,6 +43,13 @@ Not supported:
 
 Requires Home Assistant 2026.12 or newer.
 
+Tested with one Nexo central unit (firmware 5.53) and its LAN+ card. Older
+units or cards may greet differently and are not supported yet - e.g. X1/X2
+with the LAN card ([#1](https://github.com/grzegorz-krzyzak/ha-nexo/issues/1)).
+Such a unit shows *The central unit answered in a way the integration does not
+know* when adding the integration; the Home Assistant log has the details -
+paste that line into an issue.
+
 Through [HACS](https://hacs.xyz):
 
 1. HACS → ⋮ → *Custom repositories* → add
