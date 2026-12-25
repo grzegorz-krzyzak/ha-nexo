@@ -121,7 +121,9 @@ async def test_nothing_private(
     assert file["issues"]
 
     text = json.dumps(file, ensure_ascii=False)
-    for private in ("192.0.2.10", '"pw"', "1024"):
+    # The port as a value or after an address - not as a bare "1024", which the runner's own system info
+    # (Home Assistant's part of the file) may hold, e.g. a kernel "7.0.0-1024-azure"
+    for private in ("192.0.2.10", '"pw"', ": 1024", ":1024", '"1024"'):
         assert private not in text
     names = (
         _strings(options)
