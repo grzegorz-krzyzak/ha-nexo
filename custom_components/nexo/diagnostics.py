@@ -96,6 +96,9 @@ async def async_get_config_entry_diagnostics(
             "loaded": True,
             "firmware": firmware,
             "connected": hub.connected,
+            # True: replies end with \\x00 (LAN+); False: an older card, a reply
+            # ends after quiet (nexo_client.UNTERMINATED_QUIET)
+            "reply_terminator": hub.reply_terminator,
             "last_poll_ok": coordinator.last_update_success,
             # The last since setup, also after the polls recovered; the classes
             # only - the message names the resource being read

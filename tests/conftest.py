@@ -116,6 +116,7 @@ class FakeNexo:
         self.disconnect = MagicMock()
         # NexoClient's counts for the diagnostics: one login, nothing lost
         self.is_connected = True
+        self.terminated = True  # a LAN+ card
         self.connections = 1
         self.connection_failures = 0
         self.reply_mismatches = 0

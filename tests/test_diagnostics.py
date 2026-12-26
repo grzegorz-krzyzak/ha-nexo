@@ -62,6 +62,7 @@ async def test_the_central_unit_and_the_roles(
         "loaded": True,
         "firmware": "5.53 R1PLX1H2",
         "connected": True,
+        "reply_terminator": True,
         "last_poll_ok": True,
         "last_error": None,
         "last_error_cause": None,

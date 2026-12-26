@@ -98,6 +98,12 @@ class NexoHub:
     def connected(self) -> bool:
         return self._client is not None and self._client.is_connected
 
+    @property
+    def reply_terminator(self) -> bool | None:
+        """Whether the card ends its replies with \\x00 (LAN+) or not (older LAN
+        cards); None before the first reply of a connection."""
+        return self._client.terminated if self._client is not None else None
+
     def connection_stats(self) -> ConnectionStats:
         """The entry's counts so far, the current client's included."""
         stats = ConnectionStats(**vars(self.stats))
