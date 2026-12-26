@@ -44,14 +44,30 @@ Not supported:
 Requires Home Assistant 2026.12 or newer.
 
 Tested by the author with one Nexo central unit (firmware 5.53) and its LAN+
-card. The LAN card's replies without the terminator - firmware 5.35, as in Nexwell's
-[karta-lan.md](https://github.com/nexwell-mk/nexo-api/blob/master/karta-lan.md)
-- is supported and tested by the community
+card. The LAN card (firmware 5.35 at a tester's), whose replies have no
+terminator as in Nexwell's
+[karta-lan.md](https://github.com/nexwell-mk/nexo-api/blob/master/karta-lan.md),
+is supported and tested by the community
 ([#1](https://github.com/grzegorz-krzyzak/ha-nexo/issues/1)), not by the
 author; see *Protocol notes*. A unit that answers in a way the integration does
 not know shows *The central unit answered in a way the integration does not
 know* when adding the integration; the Home Assistant log has the details -
 paste that line into an issue.
+
+Through the Marketplace (Home Assistant 2026.12 or newer):
+
+1. *Settings → Marketplace → Add from link* → paste
+   `https://github.com/grzegorz-krzyzak/ha-nexo` → *Add*. The Marketplace first
+   asks to connect your GitHub account: a code you enter on GitHub, giving
+   read-only access to public data.
+2. Open *Nexwell Nexo* - not the other Nexo integrations in the list - →
+   *Install*, and restart Home Assistant when it asks.
+3. *Settings → Devices & services → Add integration → Nexwell Nexo*.
+
+**A pre-release** (a version for testing, before it is released): on the
+integration's page in the Marketplace, ⋮ → *Include pre-releases* → *Include*,
+then *Update* and restart. It stays installed until a newer stable version
+comes out.
 
 Through [HACS](https://hacs.xyz):
 
