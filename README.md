@@ -43,10 +43,13 @@ Not supported:
 
 Requires Home Assistant 2026.12 or newer.
 
-Tested with one Nexo central unit (firmware 5.53) and its LAN+ card. Older
-units or cards may greet differently and are not supported yet - e.g. X1/X2
-with the LAN card ([#1](https://github.com/grzegorz-krzyzak/ha-nexo/issues/1)).
-Such a unit shows *The central unit answered in a way the integration does not
+Tested by the author with one Nexo central unit (firmware 5.53) and its LAN+
+card. The older protocol - firmware 5.35 with the LAN card, as in Nexwell's
+[karta-lan.md](https://github.com/nexwell-mk/nexo-api/blob/master/karta-lan.md)
+- is supported and tested by the community
+([#1](https://github.com/grzegorz-krzyzak/ha-nexo/issues/1)), not by the
+author; see *Protocol notes*. A unit that answers in a way the integration does
+not know shows *The central unit answered in a way the integration does not
 know* when adding the integration; the Home Assistant log has the details -
 paste that line into an issue.
 
@@ -243,7 +246,17 @@ thermostats the options ask for each one: *Heating* (the default) or
 
 The options' *Blinds* imports the outputs of roller-shutter modules - two
 relays each, raise and lower, held for the time set in the output in the
-configurator.
+configurator - into one of two lists:
+
+- **Blinds** - as Nexwell's convention has it: channel A lowers, channel B
+  raises.
+- **Blinds (inverted logic)** - raise and lower swapped, like NexoVision's
+  *Inverted logic* switch, for a blind that moves the wrong way (wired the
+  other way round). The commands and the motion shown both swap.
+
+Both lists offer every blind *Don't offer* does not hold; a blind goes in one
+of them, and moves between them in one save, keeping its entity. *Fill the
+rest into* puts everything left into the list chosen, to untick a few.
 
 - **Raise, lower, stop.** Written as the central unit's own state values
   (2, 1, 0); a refusal is shown. Stop releases the relay before its time.
@@ -498,6 +511,20 @@ counts polls, not time: a busy central unit makes a command take longer but
 does not lose its refusal. Fewer than three polls would risk reporting a
 refused command as done. Logic commands, which return what the logic answers,
 keep ten polls (0.5 s).
+
+**Two kinds of reply.** Newer cards (LAN+, firmware 5.53) end every reply
+with a `\x00` byte, as Nexwell's
+[nexo-talk.md](https://github.com/nexwell-mk/nexo-api/blob/master/nexo-talk.md)
+says; older ones (the LAN card, firmware 5.35 - Nexwell's own capture in
+`karta-lan.md`) end none. The integration tells them apart by the first reply
+after the login, not by the greeting (a 5.35 unit may greet *Welcome to Nexo!*
+or *Welcome to AISIS server.*). Without the terminator a reply ends after 20 ms
+of quiet following its last byte - `karta-lan.md` gives a 20 ms reply timeout,
+and on both kinds of card 600 of 600 replies came in one piece; replies that
+are complete as they are (`CMD OK`, `LOGIN OK`, the `pong`) end at once.
+Either card takes one command at a time: one sent before the previous reply
+is lost, so the integration never sends two at once. The diagnostics show
+which kind the card is (`reply_terminator`).
 
 **The connection is not encrypted.** At the start the client chooses the
 card's mode, and the integration asks for `plain`; the card's answer
