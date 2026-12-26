@@ -20,6 +20,7 @@ from .const import (
     OPT_ANALOG_SENSORS,
     OPT_BINARY_SENSORS,
     OPT_BLINDS,
+    OPT_BLINDS_INVERTED,
     OPT_COVERS,
     OPT_DIMMERS,
     OPT_LIGHTS,
@@ -54,6 +55,7 @@ def used_names(options: Mapping[str, Any]) -> set[str]:
                 OPT_ANALOG_OUTPUTS,
                 OPT_WEATHER,
                 OPT_BLINDS,
+                OPT_BLINDS_INVERTED,
             )
             for n in options.get(key, [])
         ),

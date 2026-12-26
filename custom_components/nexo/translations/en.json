@@ -322,16 +322,18 @@
       },
       "blinds": {
         "title": "Blinds",
-        "description": "The central unit's blind outputs (roller-shutter modules), top down: don't offer, blinds - the second list without what the first holds. Home Assistant raises, lowers and stops a blind; Nexo knows no position, so the state shows only while the module holds the relay - for as long as the output's time in the central unit.",
+        "description": "The central unit's blind outputs (roller-shutter modules), top down: don't offer, then blinds and blinds with inverted logic - both list everything Don't offer does not hold; a blind goes in one of them. Home Assistant raises, lowers and stops a blind; Nexo knows no position, so the state shows only while the module holds the relay - for as long as the output's time in the central unit.",
         "data": {
           "excluded": "Don't offer",
           "blinds": "Blinds",
-          "select_all": "Select all"
+          "blinds_inverted": "Blinds (inverted logic)",
+          "fill_rest": "Fill the rest into"
         },
         "data_description": {
           "excluded": "Outputs Home Assistant must not drive - a gate on a blind output whose logic carries a safety condition (open only when closed) is driven through Logic → Gates and doors; writing the output would skip the condition.",
           "blinds": "Raising or lowering shows for as long as the relay is held - for a device started by an impulse, such as a gate drive, only a moment: take its motion from another sensor.",
-          "select_all": "Fills Blinds with everything Don't offer does not hold, to untick a few."
+          "blinds_inverted": "Raise and lower swapped - as NexoVision's Inverted logic, for a blind that moves the wrong way. Moving a blind between the two lists keeps its entity.",
+          "fill_rest": "Fills the chosen list with everything the other lists do not hold, to untick a few."
         }
       },
       "blinds_class": {
@@ -1849,6 +1851,13 @@
         "awning": "Awning",
         "blind": "Venetian blind",
         "gate": "Gate"
+      }
+    },
+    "fill_rest": {
+      "options": {
+        "none": "None",
+        "blinds": "Blinds",
+        "blinds_inverted": "Blinds (inverted logic)"
       }
     }
   },

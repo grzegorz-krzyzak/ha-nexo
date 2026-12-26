@@ -67,6 +67,7 @@ from .const import (
     OPT_BINARY_SENSORS,
     OPT_BLIND_CLASSES,
     OPT_BLINDS,
+    OPT_BLINDS_INVERTED,
     OPT_BUTTONS,
     OPT_COVERS,
     OPT_DIMMERS,
@@ -161,6 +162,9 @@ NONE = "—"
 
 # Ticked, a list to pick from comes back with everything selected
 SELECT_ALL = "select_all"
+# Where two fields can take the rest (Blinds): which one "select all" fills
+FILL_REST = "fill_rest"
+FILL_NONE = "none"
 MENU_STEPS = {
     "connected": "menu",
     "not_answering": "menu_offline",
@@ -529,7 +533,10 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                 ),
                 OPT_ANALOG_OUTPUTS: str(len(options.get(OPT_ANALOG_OUTPUTS, []))),
                 OPT_PARTITIONS: str(len(options.get(OPT_PARTITIONS, []))),
-                OPT_BLINDS: str(len(options.get(OPT_BLINDS, []))),
+                OPT_BLINDS: str(
+                    len(options.get(OPT_BLINDS, []))
+                    + len(options.get(OPT_BLINDS_INVERTED, []))
+                ),
                 **_role_counts(
                     options,
                     self.config_entry.runtime_data.hub.cached_resources,
@@ -823,10 +830,13 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         values: dict[str, list[str]],
         errors: dict[str, str] | None = None,
         placeholders: dict[str, str] | None = None,
+        fill: list[str] | None = None,
     ) -> ConfigFlowResult:
         """The fields top down, each listing what the fields above do not
         hold - fixed while the form is open, so a change shows in the lists
-        below once the form comes back."""
+        below once the form comes back. With `fill` (two or more fields that
+        can take the rest) a choice of the field instead of a switch, and
+        those fields do not hide each other's resources."""
         fields: dict[Any, Any] = {}
         above: set[str] = set()
         for key, selected in values.items():
@@ -834,8 +844,21 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             fields[vol.Optional(key, default=[n for n in selected if n in choices])] = (
                 _pick_many(choices)
             )
-            above |= set(selected)
-        fields[vol.Optional(SELECT_ALL, default=False)] = BooleanSelector()
+            # The fields `fill` names offer each the same choices: a resource
+            # moves between them in one save (two saves would drop its entity
+            # in between); a resource in two of them is a conflict on saving
+            if not fill or key not in fill:
+                above |= set(selected)
+        if fill:
+            fields[vol.Optional(FILL_REST, default=FILL_NONE)] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[FILL_NONE, *fill],
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=FILL_REST,
+                )
+            )
+        else:
+            fields[vol.Optional(SELECT_ALL, default=False)] = BooleanSelector()
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema(fields),
@@ -850,12 +873,13 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         keys: list[str],
         user_input: dict[str, Any] | None,
         after: Callable[[], Coroutine[Any, Any, ConfigFlowResult]] | None = None,
+        fill: list[str] | None = None,
     ) -> ConfigFlowResult:
         """Fields over one list of resources, top down: never offered, then
         the safer role, then the last. Each resource in one field at most;
         "select all" fills the last field with what the others do not hold,
-        as they are when it is ticked. Saved, the form goes on to after, or
-        back to the menu."""
+        as they are when it is ticked - or, with `fill`, the field chosen.
+        Saved, the form goes on to after, or back to the menu."""
         mine = set(names)
         if user_input is None:
             values: dict[str, list[str]] = {}
@@ -870,12 +894,19 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                     if n in mine and n not in later
                 ]
                 later |= set(values[key])
-            return self._roles_form(step_id, names, {k: values[k] for k in keys})
+            return self._roles_form(
+                step_id, names, {k: values[k] for k in keys}, fill=fill
+            )
         values = {k: list(user_input.get(k, [])) for k in keys}
-        if user_input.get(SELECT_ALL):
-            others = {n for k in keys[:-1] for n in values[k]}
-            values[keys[-1]] = [n for n in names if n not in others]
-            return self._roles_form(step_id, names, values)
+        target = (
+            user_input.get(FILL_REST, FILL_NONE)
+            if fill
+            else (keys[-1] if user_input.get(SELECT_ALL) else FILL_NONE)
+        )
+        if target != FILL_NONE:
+            others = {n for k in keys if k != target for n in values[k]}
+            values[target] = [n for n in names if n not in others]
+            return self._roles_form(step_id, names, values, fill=fill)
         seen: set[str] = set()
         for key in keys:
             if clash := next((n for n in values[key] if n in seen), None):
@@ -885,6 +916,7 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                     values,
                     errors={"base": "role_conflict"},
                     placeholders={"resource": clash},
+                    fill=fill,
                 )
             seen |= set(values[key])
         # Only here, on a save from the menu, never at setup: a name the
@@ -1045,7 +1077,8 @@ class NexoOptionsFlow(OptionsFlowWithReload):
     async def async_step_blinds(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Blind outputs: blinds, never offered. Nothing by default."""
+        """Blind outputs: never offered, blinds, blinds with inverted logic.
+        Nothing by default."""
         try:
             names = await self._resources(ImportTypes.BLIND)
         except NexoError as err:
@@ -1053,16 +1086,20 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         return await self._roles_step(
             "blinds",
             names,
-            [OPT_EXCLUDED, OPT_BLINDS],
+            [OPT_EXCLUDED, OPT_BLINDS, OPT_BLINDS_INVERTED],
             user_input,
             after=self.async_step_blinds_class,
+            fill=[OPT_BLINDS, OPT_BLINDS_INVERTED],
         )
 
     async def async_step_blinds_class(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """What each blind shows as - a roller shutter unless told."""
-        blinds = self._options.get(OPT_BLINDS, [])
+        blinds = [
+            *self._options.get(OPT_BLINDS, []),
+            *self._options.get(OPT_BLINDS_INVERTED, []),
+        ]
         old = self._options.get(OPT_BLIND_CLASSES, {})
         if user_input is not None or not blinds:
             chosen = user_input or {}

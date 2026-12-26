@@ -322,16 +322,18 @@
       },
       "blinds": {
         "title": "Rolety",
-        "description": "Wyjścia rolet centrali (moduły rolet), od góry: nie pokazuj do wyboru, rolety - druga lista bez tego, co zaznaczone w pierwszej. HA podnosi, opuszcza i zatrzymuje roletę; Nexo nie zna położenia, więc stan widać tylko, gdy moduł trzyma przekaźnik - przez czas ustawiony w wyjściu w centrali.",
+        "description": "Wyjścia rolet centrali (moduły rolet), od góry: nie pokazuj do wyboru, potem rolety i rolety z odwróconą logiką - obie listy pokazują wszystko, czego nie ma w polu Nie pokazuj do wyboru; roleta trafia do jednej z nich. HA podnosi, opuszcza i zatrzymuje roletę; Nexo nie zna położenia, więc stan widać tylko, gdy moduł trzyma przekaźnik - przez czas ustawiony w wyjściu w centrali.",
         "data": {
           "excluded": "Nie pokazuj do wyboru",
           "blinds": "Rolety",
-          "select_all": "Zaznacz wszystkie"
+          "blinds_inverted": "Rolety (odwrócona logika)",
+          "fill_rest": "Wypełnij resztą"
         },
         "data_description": {
           "excluded": "Wyjścia, którymi HA nie ma sterować - brama na wyjściu rolety, której logika ma warunek bezpieczeństwa (otwórz tylko zamkniętą), idzie przez Logika → Bramy i drzwi; zapis w wyjście ominąłby warunek.",
           "blinds": "Podnoszenie i opuszczanie widać tak długo, jak moduł trzyma przekaźnik - przy urządzeniu uruchamianym impulsem, np. napędzie bramy, tylko przez chwilę: ruch bierz wtedy z innego czujnika.",
-          "select_all": "Wypełnia pole Rolety wszystkim, czego nie ma w polu Nie pokazuj do wyboru, żeby odznaczyć kilka pozycji."
+          "blinds_inverted": "Podnoszenie i opuszczanie zamienione - jak „Odwrócona logika” w NexoVision, dla rolety, która jedzie w drugą stronę. Przeniesienie rolety między listami zachowuje jej encję.",
+          "fill_rest": "Wypełnia wybraną listę wszystkim, czego nie ma w pozostałych listach, żeby odznaczyć kilka pozycji."
         }
       },
       "blinds_class": {
@@ -1849,6 +1851,13 @@
         "awning": "Markiza",
         "blind": "Żaluzja",
         "gate": "Brama"
+      }
+    },
+    "fill_rest": {
+      "options": {
+        "none": "Brak",
+        "blinds": "Rolety",
+        "blinds_inverted": "Rolety (odwrócona logika)"
       }
     }
   },

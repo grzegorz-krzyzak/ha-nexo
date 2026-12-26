@@ -29,6 +29,7 @@ from .const import (
     ITEM_NAME,
     OPT_BLIND_CLASSES,
     OPT_BLINDS,
+    OPT_BLINDS_INVERTED,
     OPT_COVERS,
     SENSOR_INTACT,
     SENSOR_VIOLATED,
@@ -55,8 +56,11 @@ async def async_setup_entry(
     )
     classes = entry.options.get(OPT_BLIND_CLASSES, {})
     async_add_entities(
-        NexoBlind(data.coordinator, name, classes.get(name, BLIND_DEFAULT_CLASS))
-        for name in data.options.get(OPT_BLINDS, [])
+        NexoBlind(
+            data.coordinator, name, classes.get(name, BLIND_DEFAULT_CLASS), inverted
+        )
+        for key, inverted in ((OPT_BLINDS, False), (OPT_BLINDS_INVERTED, True))
+        for name in data.options.get(key, [])
     )
 
 
@@ -211,6 +215,9 @@ class NexoBlind(NexoResourceEntity, CoverEntity):
     For a blind whose time covers its travel that is the motion; for a device
     started by an impulse (a gate drive) it lasts only the impulse - Nexo has
     nothing more to tell. No position, so both directions always stay usable.
+
+    Inverted (NexoVision's "Inverted logic"): raising and lowering swapped, in
+    the commands and in the motion read - for a blind wired the other way round.
     """
 
     _group = "blinds"
@@ -220,10 +227,19 @@ class NexoBlind(NexoResourceEntity, CoverEntity):
     _attr_assumed_state = True
 
     def __init__(
-        self, coordinator: NexoCoordinator, name: str, device_class: str
+        self,
+        coordinator: NexoCoordinator,
+        name: str,
+        device_class: str,
+        inverted: bool = False,
     ) -> None:
         super().__init__(coordinator, "blind", name)
         self._attr_device_class = CoverDeviceClass(device_class)
+        self._raise, self._lower = (
+            (NexoClient.BLIND_LOWERING, NexoClient.BLIND_RAISING)
+            if inverted
+            else (NexoClient.BLIND_RAISING, NexoClient.BLIND_LOWERING)
+        )
 
     @property
     def is_closed(self) -> bool | None:
@@ -231,17 +247,17 @@ class NexoBlind(NexoResourceEntity, CoverEntity):
 
     @property
     def is_opening(self) -> bool:
-        return self.raw_state == NexoClient.BLIND_RAISING
+        return self.raw_state == self._raise
 
     @property
     def is_closing(self) -> bool:
-        return self.raw_state == NexoClient.BLIND_LOWERING
+        return self.raw_state == self._lower
 
     async def async_open_cover(self, **kwargs: Any) -> None:
-        await self._async_move(NexoClient.BLIND_RAISING)
+        await self._async_move(self._raise)
 
     async def async_close_cover(self, **kwargs: Any) -> None:
-        await self._async_move(NexoClient.BLIND_LOWERING)
+        await self._async_move(self._lower)
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
         await self._async_move(NexoClient.BLIND_STOPPED)

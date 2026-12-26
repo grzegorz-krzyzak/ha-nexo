@@ -14,6 +14,7 @@ from typing import Any
 
 from .const import (
     OPT_BLINDS,
+    OPT_BLINDS_INVERTED,
     OPT_DIMMERS,
     OPT_EXCLUDED,
     OPT_LIGHTS,
@@ -25,7 +26,7 @@ from .const import (
 # fine: the sleep-mode output, say, excluded and read as a sensor. So a
 # conflict is only a controlled role next to any other; of the controlled
 # roles, the first listed wins.
-CONTROLLED = (OPT_LIGHTS, OPT_DIMMERS, OPT_SWITCHES, OPT_BLINDS)
+CONTROLLED = (OPT_LIGHTS, OPT_DIMMERS, OPT_SWITCHES, OPT_BLINDS, OPT_BLINDS_INVERTED)
 NOT_CONTROLLED = (OPT_EXCLUDED, OPT_OUTPUT_SENSORS)
 
 

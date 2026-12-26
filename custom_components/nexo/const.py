@@ -97,6 +97,10 @@ OPT_ANALOG_OUTPUTS: Final = "analog_outputs"
 # no position and no travel time - the module holds its relay for the time
 # set in the output - so neither is kept here. Nothing by default.
 OPT_BLINDS: Final = "blinds"
+# The same, with raising and lowering swapped - NexoVision's "Inverted logic"
+# for a blind wired the other way round (channel A raises). The commands and
+# the motion read swap; the entity is the same one as in OPT_BLINDS.
+OPT_BLINDS_INVERTED: Final = "blinds_inverted"
 OPT_BLIND_CLASSES: Final = "blind_classes"
 BLIND_CLASSES: Final = ["shutter", "awning", "blind", "gate"]
 BLIND_DEFAULT_CLASS: Final = "shutter"

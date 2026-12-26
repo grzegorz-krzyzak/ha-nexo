@@ -24,6 +24,7 @@ from .const import (
     OPT_ANALOG_SENSORS,
     OPT_BINARY_SENSORS,
     OPT_BLINDS,
+    OPT_BLINDS_INVERTED,
     OPT_COVERS,
     OPT_DIMMERS,
     OPT_INTERVAL_INPUTS,
@@ -105,6 +106,7 @@ class NexoCoordinator(DataUpdateCoordinator[dict[str, int]]):
             *options.get(OPT_OUTPUT_SENSORS, []),
             # A blind moves on command, from the logic or its local buttons
             *options.get(OPT_BLINDS, []),
+            *options.get(OPT_BLINDS_INVERTED, []),
             *(
                 section
                 for valve in options.get(OPT_VALVES, [])

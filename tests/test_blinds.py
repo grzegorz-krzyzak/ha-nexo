@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 import pytest
 
 from custom_components.nexo.nexo_client import (
@@ -261,3 +262,132 @@ async def test_menu_does_not_ask_for_a_list(hass: HomeAssistant, fake_nexo) -> N
     placeholders = result["description_placeholders"]
     assert placeholders["outputs_excluded"] == "—"
     assert placeholders["blinds_excluded"] == "—"
+
+
+# ------------------------------------------------- inverted logic (issue #1)
+
+INVERTED = {**OPTIONS, "blinds": ["AWNING"], "blinds_inverted": ["SHUTTER"]}
+
+
+@pytest.mark.parametrize(
+    ("service", "value"),
+    [("open_cover", 1), ("close_cover", 2), ("stop_cover", 0)],
+)
+async def test_inverted_blind_swaps_the_commands(
+    hass: HomeAssistant, fake_nexo, service: str, value: int
+) -> None:
+    await _setup(hass, INVERTED)
+    await hass.services.async_call(
+        "cover", service, {"entity_id": SHUTTER}, blocking=True
+    )
+    fake_nexo.move_blind.assert_called_once_with("SHUTTER", value)
+
+
+async def test_inverted_blind_swaps_the_motion_read(
+    hass: HomeAssistant, fake_nexo, freezer
+) -> None:
+    await _setup(hass, INVERTED)
+    fake_nexo.states["SHUTTER"] = 1  # the relay lowering: the blind goes up
+    fake_nexo.states["AWNING"] = 1
+    await _tick(hass, freezer, 10)
+    assert hass.states.get(SHUTTER).state == "opening"
+    assert hass.states.get(AWNING).state == "closing"
+    fake_nexo.states["SHUTTER"] = 2
+    await _tick(hass, freezer, 10)
+    assert hass.states.get(SHUTTER).state == "closing"
+
+
+async def test_moving_a_blind_between_the_lists_keeps_its_entity(
+    hass: HomeAssistant, fake_nexo
+) -> None:
+    entry = await _setup(hass, BLINDS)
+    registry = er.async_get(hass)
+    before = registry.async_get(SHUTTER)
+    flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
+    # One save: both lists offer every blind not never-offered
+    await _pick(hass, flow_id, "blinds")
+    await _submit(
+        hass,
+        flow_id,
+        {"excluded": [], "blinds": ["AWNING"], "blinds_inverted": ["SHUTTER"]},
+    )
+    await _submit(hass, flow_id, {})
+    await _pick(hass, flow_id, "save")
+    assert entry.options["blinds_inverted"] == ["SHUTTER"]
+    after = registry.async_get(SHUTTER)
+    assert after is not None
+    # The same registry entry - not removed and made again: a name or area set
+    # in Home Assistant stays
+    assert after.id == before.id
+    fake_nexo.move_blind.reset_mock()
+    await hass.services.async_call(
+        "cover", "open_cover", {"entity_id": SHUTTER}, blocking=True
+    )
+    fake_nexo.move_blind.assert_called_once_with("SHUTTER", 1)
+
+
+@pytest.mark.parametrize(
+    ("fill", "blinds", "inverted"),
+    [
+        ("blinds_inverted", [], ["AWNING", "SHUTTER"]),
+        ("blinds", ["AWNING", "SHUTTER"], []),
+    ],
+)
+async def test_fill_the_rest_into(
+    hass: HomeAssistant, fake_nexo, fill: str, blinds: list, inverted: list
+) -> None:
+    entry = await _setup(hass, OPTIONS)
+    flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
+    await _pick(hass, flow_id, "blinds")
+    result = await _submit(
+        hass,
+        flow_id,
+        {"excluded": [], "blinds": [], "blinds_inverted": [], "fill_rest": fill},
+    )
+    # The form comes back filled, to untick a few
+    assert result["step_id"] == "blinds"
+    await _submit(
+        hass, flow_id, {"excluded": [], "blinds": blinds, "blinds_inverted": inverted}
+    )
+    await _submit(hass, flow_id, {})
+    await _pick(hass, flow_id, "save")
+    assert sorted(entry.options["blinds"]) == blinds
+    assert sorted(entry.options["blinds_inverted"]) == inverted
+
+
+async def test_fill_leaves_never_offered_out(hass: HomeAssistant, fake_nexo) -> None:
+    entry = await _setup(hass, OPTIONS)
+    flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
+    await _pick(hass, flow_id, "blinds")
+    result = await _submit(
+        hass,
+        flow_id,
+        {
+            "excluded": ["AWNING"],
+            "blinds": [],
+            "blinds_inverted": [],
+            "fill_rest": "blinds_inverted",
+        },
+    )
+    schema = {str(k): k.default() for k in result["data_schema"].schema}
+    assert schema["blinds_inverted"] == ["SHUTTER"]
+
+
+async def test_a_blind_in_both_lists_is_a_conflict(
+    hass: HomeAssistant, fake_nexo
+) -> None:
+    entry = await _setup(hass, OPTIONS)
+    flow_id = (await hass.config_entries.options.async_init(entry.entry_id))["flow_id"]
+    await _pick(hass, flow_id, "blinds")
+    result = await _submit(
+        hass,
+        flow_id,
+        {"excluded": [], "blinds": ["SHUTTER"], "blinds_inverted": ["SHUTTER"]},
+    )
+    assert result["errors"] == {"base": "role_conflict"}
+
+
+async def test_menu_counts_both_lists(hass: HomeAssistant, fake_nexo) -> None:
+    entry = await _setup(hass, INVERTED)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["description_placeholders"]["blinds"] == "2"
