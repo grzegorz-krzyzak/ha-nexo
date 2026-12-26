@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from enum import Enum
 from hashlib import md5
 import logging
+import select
 import socket
 from threading import RLock
 import time
@@ -188,8 +189,12 @@ class NexoClient:
     """
     A client for the NexoVision protocol.
 
-    Protocol: raw TCP carrying text messages terminated by a \\x00 byte.
-    Commands are prefixed with '@00000000:', responses with '~00000000:'.
+    Protocol: raw TCP carrying text messages. Commands are prefixed with
+    '@00000000:', responses to 'get' and 'ping' with '~00000000:'. Two kinds of
+    card: newer ones (LAN+, firmware 5.53) end every reply with a \\x00 byte;
+    older ones (LAN, firmware 5.35) end none - a reply ends when the card goes
+    quiet (Nexwell's karta-lan.md: a 20 ms reply timeout, one reply in one
+    packet). The first reply after the login tells which (see `terminated`).
 
     The class is thread-safe (a single lock guards the socket), but one
     connection handles one command at a time - concurrent calls are serialised.
@@ -199,6 +204,16 @@ class NexoClient:
     COMMAND_PREFIX = b"@00000000:"
     RESPONSE_PREFIX = "~00000000:"
     TERMINATOR = b"\x00"
+    # Without the terminator (older cards): a reply ends after this much quiet
+    # following its last byte - Nexwell's karta-lan.md (reply timeout 20 ms) and
+    # a measurement on both kinds of card, 2026-12-26: 600 of 600 replies in one
+    # piece, no gap inside a reply. The first byte is waited for as with a
+    # terminator (`timeout`): an older card took up to 113 ms to start.
+    UNTERMINATED_QUIET = 0.02
+    # Replies that are complete as they are - no quiet waited for them
+    WHOLE_REPLIES = (b"CMD OK", b"LOGIN OK", b"~00000000:pong")
+    # The greetings of the two kinds of card ('Nexo' also on some older ones)
+    GREETINGS = ("Nexo", "AISIS")
     ENCODING = "Cp1250"
     BUFFER_SIZE = 16384
 
@@ -244,6 +259,8 @@ class NexoClient:
         retries: int = 2,
         use_ssl: bool = False,
         auto_connect: bool = True,
+        *,
+        drop_terminator: bool = False,
     ) -> None:
         """
         :param host: IP address of the central unit
@@ -255,6 +272,9 @@ class NexoClient:
         :param retries: how many times to retry a command after a connection error
         :param use_ssl: negotiate uSSL instead of a plaintext connection
         :param auto_connect: connect immediately in the constructor
+        :param drop_terminator: measurement only, never set by the integration -
+            removes every \\x00 as it arrives, so a card with the terminator
+            runs the path of the older cards without it
         """
         if not host:
             raise ValueError("host must not be empty")
@@ -273,6 +293,10 @@ class NexoClient:
         self._buffer = bytearray()
         self._lock = RLock()
         self._authenticated = False
+        self._drop_terminator = drop_terminator
+        # Whether the card ends its replies with \x00: None until the first
+        # reply after the login tells (each connection asks again)
+        self.terminated: bool | None = None
         # Replies that named another resource, asked again (get_state); a counter
         # for the debug log, to see how often it happens at home
         self.reply_mismatches = 0
@@ -308,6 +332,7 @@ class NexoClient:
             self._close_socket()
             self._buffer.clear()
             self._authenticated = False
+            self.terminated = None
 
             try:
                 self._sock = socket.create_connection(
@@ -323,7 +348,7 @@ class NexoClient:
 
             greeting = self._read_frame(framed=False)
             log.debug("Greeting from central unit: %r", greeting)
-            if "Nexo" not in greeting:
+            if not any(word in greeting for word in self.GREETINGS):
                 self._close_socket()
                 raise NexoProtocolError(
                     f"Unexpected greeting from {self.host}:{self.port}: {greeting!r}. "
@@ -396,7 +421,10 @@ class NexoClient:
             raise NexoProtocolError(f"Unexpected response to login: {response!r}")
 
     def _drain_queue(self) -> None:
-        """Flush the central unit's pending event queue (bounded attempts)."""
+        """Flush the central unit's pending event queue (bounded attempts).
+
+        Its first reply also tells whether the card ends replies with \\x00
+        (`terminated`, read in `_read_frame`)."""
         for _ in range(self.MAX_QUEUE_DRAIN):
             if self._command("get") == self.RESPONSE_PREFIX:
                 return
@@ -433,6 +461,8 @@ class NexoClient:
         """
         if self._sock is None:
             raise NexoConnectionError("No active connection")
+        if framed and self.terminated is not True:
+            return self._read_unterminated()
 
         while self.TERMINATOR not in self._buffer:
             if not framed and self._buffer:
@@ -442,25 +472,7 @@ class NexoClient:
                 raise NexoProtocolError(
                     "Response exceeded the size limit without a terminator"
                 )
-            try:
-                chunk = self._sock.recv(self.BUFFER_SIZE)
-            except TimeoutError as exc:
-                raise NexoTimeoutError(
-                    f"Central unit {self.host} did not respond within {self.timeout}s"
-                ) from exc
-            except OSError as exc:
-                self._close_socket()
-                raise NexoConnectionError(
-                    f"Read failed from {self.host}: {exc}"
-                ) from exc
-
-            if not chunk:
-                self._close_socket()
-                raise NexoConnectionError(
-                    f"Central unit {self.host} closed the connection. "
-                    f"Is another application (e.g. NexoVision) holding the session?"
-                )
-            self._buffer.extend(chunk)
+            self._buffer.extend(self._recv())
 
         if self.TERMINATOR in self._buffer:
             raw, _, rest = bytes(self._buffer).partition(self.TERMINATOR)
@@ -470,9 +482,96 @@ class NexoClient:
             self._buffer.clear()
         return raw.decode(self.ENCODING, errors="replace").strip()
 
+    def _recv(self) -> bytes:
+        """One read from the socket, waiting up to `timeout`; an empty read (the
+        card closed the connection) and errors raise."""
+        assert self._sock is not None
+        try:
+            chunk = self._sock.recv(self.BUFFER_SIZE)
+        except TimeoutError as exc:
+            raise NexoTimeoutError(
+                f"Central unit {self.host} did not respond within {self.timeout}s"
+            ) from exc
+        except OSError as exc:
+            self._close_socket()
+            raise NexoConnectionError(f"Read failed from {self.host}: {exc}") from exc
+        if not chunk:
+            self._close_socket()
+            raise NexoConnectionError(
+                f"Central unit {self.host} closed the connection. "
+                f"Is another application (e.g. NexoVision) holding the session?"
+            )
+        if self._drop_terminator:
+            chunk = chunk.replace(self.TERMINATOR, b"")
+        return chunk
+
+    def _quiet(self, seconds: float) -> bool:
+        """True when nothing arrives within `seconds`."""
+        assert self._sock is not None
+        try:
+            ready, _, _ = select.select([self._sock], [], [], seconds)
+        except (OSError, ValueError) as exc:
+            self._close_socket()
+            raise NexoConnectionError(f"Read failed from {self.host}: {exc}") from exc
+        return not ready
+
+    def _read_unterminated(self) -> str:
+        """One reply from a card that may not end it with \\x00 - also the first
+        reply of a connection, which tells which kind the card is.
+
+        The first byte is waited for as with a terminator (`timeout`); then the
+        reply ends at a \\x00 (the card has one - `terminated` becomes True), at a
+        reply that is whole as it is (`WHOLE_REPLIES`), or after
+        `UNTERMINATED_QUIET` with nothing more (`terminated` becomes False).
+        """
+        while not self._buffer:
+            self._buffer.extend(self._recv())
+        while True:
+            if self.TERMINATOR in self._buffer:
+                if self.terminated is None:
+                    self.terminated = True
+                    log.debug("The card ends its replies with \\x00")
+                raw, _, rest = bytes(self._buffer).partition(self.TERMINATOR)
+                self._buffer = bytearray(rest)
+                break
+            if self.terminated is False and bytes(self._buffer) in self.WHOLE_REPLIES:
+                raw = bytes(self._buffer)
+                self._buffer.clear()
+                break
+            if len(self._buffer) > self.MAX_FRAME_BYTES:
+                self._close_socket()
+                raise NexoProtocolError("Response exceeded the size limit")
+            if self._quiet(self.UNTERMINATED_QUIET):
+                if self.terminated is None:
+                    self.terminated = False
+                    log.debug(
+                        "The card does not end its replies with \\x00 - a reply "
+                        "ends after %d ms of quiet",
+                        self.UNTERMINATED_QUIET * 1000,
+                    )
+                raw = bytes(self._buffer)
+                self._buffer.clear()
+                break
+            self._buffer.extend(self._recv())
+        return raw.decode(self.ENCODING, errors="replace").strip()
+
+    def _discard_stray(self) -> None:
+        """Without the terminator: anything that came after the last reply and
+        before the next command would be taken for that command's reply - drop
+        it, with a warning."""
+        if self.terminated is not False or self._sock is None:
+            return
+        stray = bytes(self._buffer)
+        self._buffer.clear()
+        while not self._quiet(0):
+            stray += self._recv()
+        if stray:
+            log.warning("Dropped data the card sent unasked: %r", stray[:80])
+
     def _command(self, command: str) -> str:
         """Send a prefixed command and return the raw response (no retrying)."""
         payload = self.COMMAND_PREFIX + command.encode(self.ENCODING) + self.TERMINATOR
+        self._discard_stray()
         self._send_raw(payload)
         return self._read_frame()
 
