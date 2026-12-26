@@ -191,8 +191,8 @@ class NexoClient:
 
     Protocol: raw TCP carrying text messages. Commands are prefixed with
     '@00000000:', responses to 'get' and 'ping' with '~00000000:'. Two kinds of
-    card: newer ones (LAN+, firmware 5.53) end every reply with a \\x00 byte;
-    older ones (LAN, firmware 5.35) end none - a reply ends when the card goes
+    card: the LAN+ (firmware 5.53 here) ends every reply with a \\x00 byte;
+    the LAN card (firmware 5.35 at a tester's) ends none - a reply ends when the card goes
     quiet (Nexwell's karta-lan.md: a 20 ms reply timeout, one reply in one
     packet). The first reply after the login tells which (see `terminated`).
 
@@ -204,15 +204,15 @@ class NexoClient:
     COMMAND_PREFIX = b"@00000000:"
     RESPONSE_PREFIX = "~00000000:"
     TERMINATOR = b"\x00"
-    # Without the terminator (older cards): a reply ends after this much quiet
+    # Without the terminator (the LAN card): a reply ends after this much quiet
     # following its last byte - Nexwell's karta-lan.md (reply timeout 20 ms) and
     # a measurement on both kinds of card, 2026-12-26: 600 of 600 replies in one
     # piece, no gap inside a reply. The first byte is waited for as with a
-    # terminator (`timeout`): an older card took up to 113 ms to start.
+    # terminator (`timeout`): the LAN card took up to 113 ms to start.
     UNTERMINATED_QUIET = 0.02
     # Replies that are complete as they are - no quiet waited for them
     WHOLE_REPLIES = (b"CMD OK", b"LOGIN OK", b"~00000000:pong")
-    # The greetings of the two kinds of card ('Nexo' also on some older ones)
+    # The greetings of the two kinds of card ('Nexo' also on some LAN cards)
     GREETINGS = ("Nexo", "AISIS")
     ENCODING = "Cp1250"
     BUFFER_SIZE = 16384
@@ -274,7 +274,7 @@ class NexoClient:
         :param auto_connect: connect immediately in the constructor
         :param drop_terminator: measurement only, never set by the integration -
             removes every \\x00 as it arrives, so a card with the terminator
-            runs the path of the older cards without it
+            runs the path of the cards without it
         """
         if not host:
             raise ValueError("host must not be empty")

@@ -1,4 +1,4 @@
-"""Where a reply ends: with the \\x00 terminator (LAN+) or after quiet (older cards, issue #1).
+"""Where a reply ends: with the \\x00 terminator (LAN+) or after quiet (the LAN card, issue #1).
 
 A socket pair stands in for the card (the tests may open no network socket); a thread answers each command with
 pieces at set delays.
@@ -127,7 +127,7 @@ def lan_plus(command: bytes) -> list[Piece]:
 
 def old_card(command: bytes) -> list[Piece]:
     if command == b"get":
-        return [(0.03, EMPTY)]  # the older card starts after 28 ms as a rule
+        return [(0.03, EMPTY)]  # the LAN card starts after 28 ms as a rule
     if command == b"ping":
         return [(0.03, EMPTY + b"pong")]
     return [(0.03, b"CMD OK")]
@@ -163,7 +163,7 @@ def test_whole_replies_need_no_quiet():
 
 
 def after_drain(pieces: list[Piece]) -> Callable[[bytes], list[Piece]]:
-    """The older card: the connection's first `get` empty (the queue drained), the next one `pieces`."""
+    """The LAN card: the connection's first `get` empty (the queue drained), the next one `pieces`."""
     gets = {"n": 0}
 
     def answer(command: bytes) -> list[Piece]:

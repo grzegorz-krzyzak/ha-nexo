@@ -44,7 +44,7 @@ Not supported:
 Requires Home Assistant 2026.12 or newer.
 
 Tested by the author with one Nexo central unit (firmware 5.53) and its LAN+
-card. The older protocol - firmware 5.35 with the LAN card, as in Nexwell's
+card. The LAN card's replies without the terminator - firmware 5.35, as in Nexwell's
 [karta-lan.md](https://github.com/nexwell-mk/nexo-api/blob/master/karta-lan.md)
 - is supported and tested by the community
 ([#1](https://github.com/grzegorz-krzyzak/ha-nexo/issues/1)), not by the
@@ -517,10 +517,10 @@ does not lose its refusal. Fewer than three polls would risk reporting a
 refused command as done. Logic commands, which return what the logic answers,
 keep ten polls (0.5 s).
 
-**Two kinds of reply.** Newer cards (LAN+, firmware 5.53) end every reply
+**Two kinds of reply.** The LAN+ card (firmware 5.53 here) ends every reply
 with a `\x00` byte, as Nexwell's
 [nexo-talk.md](https://github.com/nexwell-mk/nexo-api/blob/master/nexo-talk.md)
-says; older ones (the LAN card, firmware 5.35 - Nexwell's own capture in
+says; the LAN card (firmware 5.35 at a tester's - Nexwell's own capture in
 `karta-lan.md`) end none. The integration tells them apart by the first reply
 after the login, not by the greeting (a 5.35 unit may greet *Welcome to Nexo!*
 or *Welcome to AISIS server.*). Without the terminator a reply ends after 20 ms

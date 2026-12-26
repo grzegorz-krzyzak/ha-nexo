@@ -208,7 +208,7 @@ async def _validate(
     except NexoAuthError:
         return {"base": "invalid_auth"}
     except NexoProtocolError as err:
-        # An answer the client does not know - e.g. an older central unit or card: the log says what it was
+        # An answer the client does not know - e.g. a central unit or card it was not tested with: the log says what it was
         _LOGGER.warning("The central unit answered in an unknown way: %s", err)
         return {"base": "unknown_response"}
     except (NexoError, OSError) as err:

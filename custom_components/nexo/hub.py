@@ -100,7 +100,7 @@ class NexoHub:
 
     @property
     def reply_terminator(self) -> bool | None:
-        """Whether the card ends its replies with \\x00 (LAN+) or not (older LAN
+        """Whether the card ends its replies with \\x00 (LAN+) or not (the LAN
         cards); None before the first reply of a connection."""
         return self._client.terminated if self._client is not None else None
 

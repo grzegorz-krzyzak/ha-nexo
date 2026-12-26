@@ -51,7 +51,7 @@ async def test_user_flow_bad_password(hass: HomeAssistant, fake_nexo) -> None:
 async def test_user_flow_unknown_greeting(
     hass: HomeAssistant, fake_nexo, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """An older card's greeting (issue #1): its own error in the form, the answer in the log."""
+    """The LAN card's greeting (issue #1): its own error in the form, the answer in the log."""
     config_flow.NexoClient.side_effect = NexoProtocolError(
         "Unexpected greeting from 192.0.2.10:1024: 'Welcome to AISIS server.'"
     )
