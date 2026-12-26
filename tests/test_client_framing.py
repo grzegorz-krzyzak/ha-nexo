@@ -221,7 +221,9 @@ def test_a_later_piece_is_dropped_not_taken_for_the_next_reply(caplog):
     time.sleep(0.15)
     with caplog.at_level(logging.WARNING):
         assert client._command("ping") == "~00000000:pong"
-    assert "part two" in caplog.text
+    assert "the reply to 'get' - that reply may have been incomplete" in caplog.text
+    # the dropped bytes are counted, not logged: they can hold resource names
+    assert "part two" not in caplog.text
 
 
 def test_terminator_ends_a_reply_on_an_unterminated_connection():

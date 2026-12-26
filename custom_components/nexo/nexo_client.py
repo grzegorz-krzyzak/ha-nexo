@@ -297,6 +297,9 @@ class NexoClient:
         # Whether the card ends its replies with \x00: None until the first
         # reply after the login tells (each connection asks again)
         self.terminated: bool | None = None
+        # The verb of the last command sent ('get', 'system', ...), for the
+        # warning about data that came after its reply - no resource names
+        self._last_verb = ""
         # Replies that named another resource, asked again (get_state); a counter
         # for the debug log, to see how often it happens at home
         self.reply_mismatches = 0
@@ -566,13 +569,21 @@ class NexoClient:
         while not self._quiet(0):
             stray += self._recv()
         if stray:
-            log.warning("Dropped data the card sent unasked: %r", stray[:80])
+            # Never measured (0 of 600): a reply cut by a gap longer than the
+            # quiet. Its content is not logged - it can hold resource names
+            log.warning(
+                "The card sent %d more bytes after the reply to %r - that reply "
+                "may have been incomplete; the extra bytes were dropped",
+                len(stray),
+                self._last_verb,
+            )
 
     def _command(self, command: str) -> str:
         """Send a prefixed command and return the raw response (no retrying)."""
         payload = self.COMMAND_PREFIX + command.encode(self.ENCODING) + self.TERMINATOR
         self._discard_stray()
         self._send_raw(payload)
+        self._last_verb = command.split(" ", 1)[0]
         return self._read_frame()
 
     def _command_retrying(self, command: str, log_as: str | None = None) -> str:

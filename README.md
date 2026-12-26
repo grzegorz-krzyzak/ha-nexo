@@ -254,8 +254,13 @@ configurator - into one of two lists:
   *Inverted logic* switch, for a blind that moves the wrong way (wired the
   other way round). The commands and the motion shown both swap.
 
-Both lists offer every blind *Don't offer* does not hold; a blind goes in one
-of them, and moves between them in one save, keeping its entity. *Fill the
+Both lists offer every blind *Don't offer* does not hold - an exception to the
+screens' rule that each list leaves out what the fields above hold, on
+purpose: both are the same kind of entity, and with the rule a blind would
+move in two saves, its entity removed in between (with the name and area set
+in Home Assistant). A blind goes in one of them - picked in both, it is
+refused with its name - and moves between them in one save, keeping its
+entity. *Fill the
 rest into* puts everything left into the list chosen, to untick a few.
 
 - **Raise, lower, stop.** Written as the central unit's own state values
@@ -522,6 +527,9 @@ or *Welcome to AISIS server.*). Without the terminator a reply ends after 20 ms
 of quiet following its last byte - `karta-lan.md` gives a 20 ms reply timeout,
 and on both kinds of card 600 of 600 replies came in one piece; replies that
 are complete as they are (`CMD OK`, `LOGIN OK`, the `pong`) end at once.
+A reply cut by a longer gap (never seen in the measurement) would be taken as
+whole; the rest is then dropped, and the log says which command's reply may
+have been incomplete.
 Either card takes one command at a time: one sent before the previous reply
 is lost, so the integration never sends two at once. The diagnostics show
 which kind the card is (`reply_terminator`).
