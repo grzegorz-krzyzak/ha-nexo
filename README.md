@@ -64,11 +64,6 @@ Through the Marketplace (Home Assistant 2026.12 or newer):
    *Install*, and restart Home Assistant when it asks.
 3. *Settings → Devices & services → Add integration → Nexwell Nexo*.
 
-**A pre-release** (a version for testing, before it is released): on the
-integration's page in the Marketplace, ⋮ → *Include pre-releases* → *Include*,
-then *Update* and restart. It stays installed until a newer stable version
-comes out.
-
 Through [HACS](https://hacs.xyz):
 
 1. HACS → ⋮ → *Custom repositories* → add
