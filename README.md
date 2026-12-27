@@ -3,7 +3,7 @@
 [![Tests](https://github.com/grzegorz-krzyzak/ha-nexo/actions/workflows/tests.yml/badge.svg)](https://github.com/grzegorz-krzyzak/ha-nexo/actions/workflows/tests.yml)
 
 A Home Assistant integration for the Nexwell Nexo home
-automation system, talking to the central unit over its LAN card - the same
+automation system, talking to the central unit over its LAN or LAN+ card - the same
 connection the NexoVision app uses. Local polling, no cloud.
 
 > **Unofficial, personal project.** I wrote this integration on my own,
@@ -76,7 +76,7 @@ and restart.
 
 ## Configuration
 
-**Connection:** the LAN card's IP address, port `1024` and the NexoVision
+**Connection:** the LAN/LAN+ card's IP address, port `1024` and the NexoVision
 password (PIN). Port `1025` serves the remote panel with a different protocol
 and will not work. The entry is named after the address, e.g.
 *Nexo · 192.0.2.10:1024*, and follows it when the address changes - unless
@@ -532,12 +532,12 @@ keep ten polls (0.5 s).
 with a `\x00` byte, as Nexwell's
 [nexo-talk.md](https://github.com/nexwell-mk/nexo-api/blob/master/nexo-talk.md)
 says; the LAN card (firmware 5.35 at a tester's - Nexwell's own capture in
-`karta-lan.md`) end none. The integration tells them apart by the first reply
+`karta-lan.md`) ends none. The integration tells them apart by the first reply
 after the login, not by the greeting (a 5.35 unit may greet *Welcome to Nexo!*
 or *Welcome to AISIS server.*). Without the terminator a reply ends after 20 ms
 of quiet following its last byte - `karta-lan.md` gives a 20 ms reply timeout,
 and on both kinds of card 600 of 600 replies came in one piece; replies that
-are complete as they are (`CMD OK`, `LOGIN OK`, the `pong`) end at once.
+are complete as they are (`CMD OK`, the `pong`) end at once.
 A reply cut by a longer gap (never seen in the measurement) would be taken as
 whole; the rest is then dropped, and the log says which command's reply may
 have been incomplete.
@@ -547,7 +547,7 @@ which kind the card is (`reply_terminator`).
 
 **The connection is not encrypted.** At the start the client chooses the
 card's mode, and the integration asks for `plain`; the card's answer
-`NO uSSL` agrees to it. The LAN card also has *Enable RSA encryption* in its
+`NO uSSL` agrees to it. The LAN+ card also has *Enable RSA encryption* in its
 settings - the `uSSL` mode, which Nexwell describes as RSA (raw) 256 bit,
 RC4 240 bit and MD5, all long outdated - but its handshake is not
 documented, so the integration does not support it: keep that option off,
@@ -556,8 +556,8 @@ every state cross the network in plain text, so never expose port 1024 to
 the internet, and put the central unit on a separate network or VLAN if
 your setup allows it.
 
-The LAN card closes a connection that has been silent longer than the
-tolerance for communication breaks set in the central unit's LAN card
+The LAN+ card closes a connection that has been silent longer than the
+tolerance for communication breaks set in the central unit's LAN+ card
 settings (5 s by default). With polling intervals longer than that, the
 first read after a pause would find the connection gone and have to
 reconnect. So once the connection has been quiet for 3 s the integration

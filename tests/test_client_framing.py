@@ -9,6 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 import contextlib
 import logging
+import os
+import resource
 import socket
 import threading
 import time
@@ -263,3 +265,58 @@ def test_each_connection_asks_again():
     with patch("socket.create_connection", to_card(card)):
         client.connect()
     assert client.terminated is True
+
+
+def test_a_socket_numbered_above_1023_is_read():
+    """select refuses such a socket; Home Assistant raises its open-file limit to 2048."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    high = 1500
+    if hard != resource.RLIM_INFINITY and hard <= high:
+        pytest.skip("the open-file limit is too low")
+    if soft != resource.RLIM_INFINITY and soft <= high:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (high + 1, hard))
+    try:
+        card = Card(old_card)
+        low = card.client_end
+        os.dup2(low.fileno(), high)
+        card.client_end = _Pair(low.family, low.type, fileno=high)
+        low.close()
+        client = connect(card)
+        assert client.terminated is False
+        assert client._command("ping") == "~00000000:pong"
+    finally:
+        for c in _clients:
+            c.disconnect()
+        _clients.clear()
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+
+def test_bytes_after_the_login_do_not_decide_the_kind_of_card():
+    """Anything left after LOGIN OK and its \\x00 is not the start of the first reply: a LAN+
+    card whose first `get` comes later than the quiet is still told by its \\x00."""
+
+    class Chatty(Card):
+        def _run(self) -> None:
+            original = self.card_end.sendall
+
+            def sendall(data: bytes) -> None:
+                original(b"LOGIN OK\x00\n" if data == b"LOGIN OK" else data)
+
+            self.card_end.sendall = sendall  # type: ignore[method-assign]
+            super()._run()
+
+    def slow_lan_plus(command: bytes) -> list[Piece]:
+        return [(0.1, piece) for _, piece in lan_plus(command)]
+
+    client = connect(Chatty(slow_lan_plus))
+    assert client.terminated is True
+
+
+def test_endless_stray_data_is_cut_off():
+    client = connect(Card(old_card))
+    card = _cards[-1]
+    with patch.object(NexoClient, "MAX_FRAME_BYTES", 1000):
+        card.card_end.sendall(b"x" * 2000)
+        time.sleep(0.05)
+        with pytest.raises(NexoProtocolError, match="keeps sending"):
+            client._command("ping")

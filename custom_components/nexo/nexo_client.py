@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from enum import Enum
 from hashlib import md5
 import logging
+import math
 import select
 import socket
 from threading import RLock
@@ -210,8 +211,9 @@ class NexoClient:
     # piece, no gap inside a reply. The first byte is waited for as with a
     # terminator (`timeout`): the LAN card took up to 113 ms to start.
     UNTERMINATED_QUIET = 0.02
-    # Replies that are complete as they are - no quiet waited for them
-    WHOLE_REPLIES = (b"CMD OK", b"LOGIN OK", b"~00000000:pong")
+    # Replies that are complete as they are - no quiet waited for them (the
+    # login's reply is read in the handshake, as whatever arrives in one read)
+    WHOLE_REPLIES = (b"CMD OK", b"~00000000:pong")
     # The greetings of the two kinds of card ('Nexo' also on some LAN cards)
     GREETINGS = ("Nexo", "AISIS")
     ENCODING = "Cp1250"
@@ -428,6 +430,9 @@ class NexoClient:
 
         Its first reply also tells whether the card ends replies with \\x00
         (`terminated`, read in `_read_frame`)."""
+        # Bytes left after the handshake would be taken for the start of that
+        # first reply - and could tell the kind of card wrong
+        self._buffer.clear()
         for _ in range(self.MAX_QUEUE_DRAIN):
             if self._command("get") == self.RESPONSE_PREFIX:
                 return
@@ -509,10 +514,15 @@ class NexoClient:
         return chunk
 
     def _quiet(self, seconds: float) -> bool:
-        """True when nothing arrives within `seconds`."""
+        """True when nothing arrives within `seconds`.
+
+        poll, not select: select refuses a socket numbered 1024 or higher, and
+        Home Assistant raises its open-file limit above that."""
         assert self._sock is not None
         try:
-            ready, _, _ = select.select([self._sock], [], [], seconds)
+            poller = select.poll()
+            poller.register(self._sock, select.POLLIN)
+            ready = poller.poll(math.ceil(seconds * 1000))
         except (OSError, ValueError) as exc:
             self._close_socket()
             raise NexoConnectionError(f"Read failed from {self.host}: {exc}") from exc
@@ -564,10 +574,13 @@ class NexoClient:
         it, with a warning."""
         if self.terminated is not False or self._sock is None:
             return
-        stray = bytes(self._buffer)
+        stray = bytearray(self._buffer)
         self._buffer.clear()
         while not self._quiet(0):
-            stray += self._recv()
+            stray.extend(self._recv())
+            if len(stray) > self.MAX_FRAME_BYTES:
+                self._close_socket()
+                raise NexoProtocolError("The card keeps sending data nobody asked for")
         if stray:
             # Never measured (0 of 600): a reply cut by a gap longer than the
             # quiet. Its content is not logged - it can hold resource names
