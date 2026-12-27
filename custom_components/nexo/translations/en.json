@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Connect to Nexo",
-        "description": "The central unit's LAN card, as used by NexoVision.",
+        "description": "The central unit's LAN/LAN+ card, as used by NexoVision.",
         "data": {
           "host": "Host",
           "port": "Port",
           "password": "Password (PIN)"
         },
         "data_description": {
-          "host": "IP address of the LAN card.",
+          "host": "IP address of the LAN/LAN+ card.",
           "port": "NexoVision service port, usually 1024. Port 1025 speaks a different protocol and will not work.",
           "password": "The same password NexoVision logs in with."
         }
@@ -30,7 +30,7 @@
           "password": "Password (PIN)"
         },
         "data_description": {
-          "host": "IP address of the LAN card.",
+          "host": "IP address of the LAN/LAN+ card.",
           "port": "NexoVision service port, usually 1024.",
           "password": "Saved. Type a new one only to change it."
         }
@@ -267,7 +267,7 @@
           "password": "Password (PIN)"
         },
         "data_description": {
-          "host": "IP address of the LAN card.",
+          "host": "IP address of the LAN/LAN+ card.",
           "port": "NexoVision service port, usually 1024.",
           "password": "Saved. Type a new one only to change it."
         }

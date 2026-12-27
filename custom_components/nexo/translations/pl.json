@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Połączenie z Nexo",
-        "description": "Karta LAN centrali, ta sama, z której korzysta NexoVision.",
+        "description": "Karta LAN/LAN+ centrali, ta sama, z której korzysta NexoVision.",
         "data": {
           "host": "Adres",
           "port": "Port",
           "password": "Hasło (PIN)"
         },
         "data_description": {
-          "host": "Adres IP karty LAN.",
+          "host": "Adres IP karty LAN/LAN+.",
           "port": "Port usługi NexoVision, zwykle 1024. Port 1025 mówi innym protokołem i nie zadziała.",
           "password": "To samo hasło, którym loguje się NexoVision."
         }
@@ -30,7 +30,7 @@
           "password": "Hasło (PIN)"
         },
         "data_description": {
-          "host": "Adres IP karty LAN.",
+          "host": "Adres IP karty LAN/LAN+.",
           "port": "Port usługi NexoVision, zwykle 1024.",
           "password": "Zapisany. Wpisz nowy tylko, jeśli chcesz go zmienić."
         }
@@ -267,7 +267,7 @@
           "password": "Hasło (PIN)"
         },
         "data_description": {
-          "host": "Adres IP karty LAN.",
+          "host": "Adres IP karty LAN/LAN+.",
           "port": "Port usługi NexoVision, zwykle 1024.",
           "password": "Zapisany. Wpisz nowy tylko, jeśli chcesz go zmienić."
         }
