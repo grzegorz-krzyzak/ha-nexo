@@ -29,7 +29,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
-import voluptuous as vol
+import probatio
 
 from . import weather
 from .const import (
@@ -116,11 +116,11 @@ PORT_SELECTOR = NumberSelector(
 )
 PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
-USER_SCHEMA = vol.Schema(
+USER_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_HOST): TextSelector(),
-        vol.Required(CONF_PORT, default=DEFAULT_PORT): PORT_SELECTOR,
-        vol.Required(CONF_PASSWORD): PASSWORD_SELECTOR,
+        probatio.Required(CONF_HOST): TextSelector(),
+        probatio.Required(CONF_PORT, default=DEFAULT_PORT): PORT_SELECTOR,
+        probatio.Required(CONF_PASSWORD): PASSWORD_SELECTOR,
     }
 )
 
@@ -130,15 +130,15 @@ USER_SCHEMA = vol.Schema(
 # the central unit's password must be, so the mask is never a real PIN.
 PIN_MASK = "••••••••"
 
-CONNECTION_SCHEMA = vol.Schema(
+CONNECTION_SCHEMA = probatio.Schema(
     {
-        vol.Required(CONF_HOST): TextSelector(),
-        vol.Required(CONF_PORT, default=DEFAULT_PORT): PORT_SELECTOR,
-        vol.Optional(CONF_PASSWORD): PASSWORD_SELECTOR,
+        probatio.Required(CONF_HOST): TextSelector(),
+        probatio.Required(CONF_PORT, default=DEFAULT_PORT): PORT_SELECTOR,
+        probatio.Optional(CONF_PASSWORD): PASSWORD_SELECTOR,
     }
 )
 
-REAUTH_SCHEMA = vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD_SELECTOR})
+REAUTH_SCHEMA = probatio.Schema({probatio.Required(CONF_PASSWORD): PASSWORD_SELECTOR})
 
 COVER_DEVICE_CLASSES = ["gate", "garage", "door"]
 
@@ -677,9 +677,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             return await self.async_step_analog()
 
         current = settings.get(name, {})
-        schema = vol.Schema(
+        schema = probatio.Schema(
             {
-                vol.Required(
+                probatio.Required(
                     ANALOG_KIND, default=current.get(ANALOG_KIND, ANALOG_KIND_RAW)
                 ): SelectSelector(
                     SelectSelectorConfig(
@@ -688,7 +688,7 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                         translation_key="analog_kind",
                     )
                 ),
-                vol.Required(
+                probatio.Required(
                     ANALOG_OFFSET, default=current.get(ANALOG_OFFSET, 0)
                 ): NumberSelector(
                     NumberSelectorConfig(
@@ -798,11 +798,13 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         if selected is None:
             selected = [n for n in self._options.get(key, []) if n in names]
         fields: dict[Any, Any] = {
-            vol.Optional(key, default=selected): _pick_many(names)
+            probatio.Optional(key, default=selected): _pick_many(names)
         }
         if offer_all:
-            fields[vol.Optional(SELECT_ALL, default=False)] = BooleanSelector()
-        return self.async_show_form(step_id=step_id, data_schema=vol.Schema(fields))
+            fields[probatio.Optional(SELECT_ALL, default=False)] = BooleanSelector()
+        return self.async_show_form(
+            step_id=step_id, data_schema=probatio.Schema(fields)
+        )
 
     async def _pick_step(
         self,
@@ -841,16 +843,16 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         above: set[str] = set()
         for key, selected in values.items():
             choices = [n for n in names if n not in above]
-            fields[vol.Optional(key, default=[n for n in selected if n in choices])] = (
-                _pick_many(choices)
-            )
+            fields[
+                probatio.Optional(key, default=[n for n in selected if n in choices])
+            ] = _pick_many(choices)
             # The fields `fill` names offer each the same choices: a resource
             # moves between them in one save (two saves would drop its entity
             # in between); a resource in two of them is a conflict on saving
             if not fill or key not in fill:
                 above |= set(selected)
         if fill:
-            fields[vol.Optional(FILL_REST, default=FILL_NONE)] = SelectSelector(
+            fields[probatio.Optional(FILL_REST, default=FILL_NONE)] = SelectSelector(
                 SelectSelectorConfig(
                     options=[FILL_NONE, *fill],
                     mode=SelectSelectorMode.DROPDOWN,
@@ -858,10 +860,10 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                 )
             )
         else:
-            fields[vol.Optional(SELECT_ALL, default=False)] = BooleanSelector()
+            fields[probatio.Optional(SELECT_ALL, default=False)] = BooleanSelector()
         return self.async_show_form(
             step_id=step_id,
-            data_schema=vol.Schema(fields),
+            data_schema=probatio.Schema(fields),
             errors=errors or {},
             description_placeholders=placeholders or {"resource": ""},
         )
@@ -1027,8 +1029,8 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         ]
         return self.async_show_form(
             step_id="partitions",
-            data_schema=vol.Schema(
-                {vol.Optional(OPT_PARTITIONS, default=selected): _pick_many(names)}
+            data_schema=probatio.Schema(
+                {probatio.Optional(OPT_PARTITIONS, default=selected): _pick_many(names)}
             ),
         )
 
@@ -1061,9 +1063,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="partitions_mode",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         item[PARTITION_NAME],
                         default=item.get(PARTITION_MODE, PARTITION_DEFAULT_MODE),
                     ): mode
@@ -1120,9 +1122,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="blinds_class",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         name, default=old.get(name, BLIND_DEFAULT_CLASS)
                     ): device_class
                     for name in blinds
@@ -1183,9 +1185,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         ]
         return self.async_show_form(
             step_id="thermostats",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Optional(OPT_THERMOSTATS, default=selected): _pick_many(
+                    probatio.Optional(OPT_THERMOSTATS, default=selected): _pick_many(
                         sorted(available)
                     )
                 }
@@ -1214,9 +1216,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         )
         return self.async_show_form(
             step_id="thermostats_direction",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         item[THERMOSTAT_NAME],
                         default=item.get(THERMOSTAT_DIRECTION, THERMOSTAT_HEAT),
                     ): direction
@@ -1244,9 +1246,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         selected = [n for n in self._options.get(OPT_ANALOG_OUTPUTS, []) if n in names]
         return self.async_show_form(
             step_id="analog_outputs",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Optional(OPT_ANALOG_OUTPUTS, default=selected): _pick_many(
+                    probatio.Optional(OPT_ANALOG_OUTPUTS, default=selected): _pick_many(
                         sorted(names)
                     )
                 }
@@ -1275,14 +1277,14 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             # Nothing to import: the form only says so, and goes back
             return self.async_show_form(
                 step_id="weather",
-                data_schema=vol.Schema({}),
+                data_schema=probatio.Schema({}),
                 errors={"base": "no_weather_station"},
             )
         return self.async_show_form(
             step_id="weather",
-            data_schema=vol.Schema(
+            data_schema=probatio.Schema(
                 {
-                    vol.Required(
+                    probatio.Required(
                         OPT_WEATHER, default=bool(self._options.get(OPT_WEATHER))
                     ): BooleanSelector()
                 }
@@ -1366,22 +1368,22 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         # Optional in the schema so that an empty form can mean "back";
         # required fields are checked above.
         fields: dict[Any, Any] = {
-            vol.Optional(ITEM_NAME): TextSelector(),
-            vol.Required(COVER_DEVICE_CLASS, default="gate"): SelectSelector(
+            probatio.Optional(ITEM_NAME): TextSelector(),
+            probatio.Required(COVER_DEVICE_CLASS, default="gate"): SelectSelector(
                 SelectSelectorConfig(
                     options=COVER_DEVICE_CLASSES,
                     translation_key="cover_device_class",
                     mode=SelectSelectorMode.DROPDOWN,
                 )
             ),
-            vol.Optional(COVER_OPEN_COMMAND): TextSelector(),
-            vol.Optional(COVER_CLOSE_COMMAND): TextSelector(),
-            vol.Optional(COVER_CLOSED_SENSOR): _pick_one(sensors),
-            vol.Optional(COVER_OPEN_SENSOR): _pick_one(sensors),
-            vol.Optional(COVER_RUN_SENSOR): _pick_one(sensors),
+            probatio.Optional(COVER_OPEN_COMMAND): TextSelector(),
+            probatio.Optional(COVER_CLOSE_COMMAND): TextSelector(),
+            probatio.Optional(COVER_CLOSED_SENSOR): _pick_one(sensors),
+            probatio.Optional(COVER_OPEN_SENSOR): _pick_one(sensors),
+            probatio.Optional(COVER_RUN_SENSOR): _pick_one(sensors),
         }
         if index is not None:
-            fields[vol.Optional("delete", default=False)] = BooleanSelector()
+            fields[probatio.Optional("delete", default=False)] = BooleanSelector()
         suggested: dict[str, Any] | None
         if user_input is not None:
             suggested = user_input
@@ -1390,7 +1392,7 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(fields), suggested
+                probatio.Schema(fields), suggested
             ),
             errors=errors,
         )
@@ -1463,14 +1465,14 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         # Optional in the schema so that an empty form can mean "back";
         # required fields are checked above.
         fields: dict[Any, Any] = {
-            vol.Optional(ITEM_NAME): TextSelector(),
-            vol.Optional(COVER_OPEN_COMMAND): TextSelector(),
-            vol.Optional(COVER_CLOSE_COMMAND): TextSelector(),
-            vol.Optional(VALVE_SECTIONS): _pick_many(outputs),
-            vol.Optional(VALVE_MAIN): _pick_one(outputs),
+            probatio.Optional(ITEM_NAME): TextSelector(),
+            probatio.Optional(COVER_OPEN_COMMAND): TextSelector(),
+            probatio.Optional(COVER_CLOSE_COMMAND): TextSelector(),
+            probatio.Optional(VALVE_SECTIONS): _pick_many(outputs),
+            probatio.Optional(VALVE_MAIN): _pick_one(outputs),
         }
         if index is not None:
-            fields[vol.Optional("delete", default=False)] = BooleanSelector()
+            fields[probatio.Optional("delete", default=False)] = BooleanSelector()
         suggested: dict[str, Any] | None
         if user_input is not None:
             suggested = user_input
@@ -1479,7 +1481,7 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(fields), suggested
+                probatio.Schema(fields), suggested
             ),
             errors=errors,
         )
@@ -1523,11 +1525,11 @@ class NexoOptionsFlow(OptionsFlowWithReload):
                 return await self.async_step_buttons()
 
         fields: dict[Any, Any] = {
-            vol.Optional(ITEM_NAME): TextSelector(),
-            vol.Optional(ITEM_COMMAND): TextSelector(),
+            probatio.Optional(ITEM_NAME): TextSelector(),
+            probatio.Optional(ITEM_COMMAND): TextSelector(),
         }
         if index is not None:
-            fields[vol.Optional("delete", default=False)] = BooleanSelector()
+            fields[probatio.Optional("delete", default=False)] = BooleanSelector()
         suggested: dict[str, Any] | None
         if user_input is not None:
             suggested = user_input
@@ -1536,7 +1538,7 @@ class NexoOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id=step_id,
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(fields), suggested
+                probatio.Schema(fields), suggested
             ),
             errors=errors,
         )
@@ -1552,9 +1554,9 @@ class NexoOptionsFlow(OptionsFlowWithReload):
             self._options.pop(LEGACY_OPT_SCAN_INTERVAL, None)
             return await self.async_step_menu()
 
-        schema = vol.Schema(
+        schema = probatio.Schema(
             {
-                vol.Required(
+                probatio.Required(
                     key, default=self._options.get(key, default)
                 ): NumberSelector(
                     NumberSelectorConfig(
