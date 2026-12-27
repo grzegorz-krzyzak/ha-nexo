@@ -34,7 +34,7 @@ BOOST_LIGHT: Final = 5
 # A thermostat's output followed a new threshold within about 4 s (measured)
 BOOST_THERMOSTAT: Final = 10
 
-# The LAN card closes a connection that stays silent longer than the
+# The LAN+ card closes a connection that stays silent longer than the
 # tolerance for communication breaks in its settings (5 s by default), and
 # the next command then fails. Between polling sweeps the connection is kept
 # alive with a ping - answered by the card itself, so no load on the central

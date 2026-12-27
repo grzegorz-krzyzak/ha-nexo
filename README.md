@@ -100,8 +100,8 @@ the alphabetical order of the Polish names between *Connection* and
   (see *Lighting and outputs*).
 - **Partitions** - the alarm partitions to import, then how "armed" shows
   for each regular one (see *Alarm partitions*).
-- **Blinds** - blind outputs, each as a blind or not offered, then the
-  device type of each (see *Blinds*).
+- **Blinds** - blind outputs, each as a blind, a blind with inverted logic
+  or not offered, then the device type of each (see *Blinds*).
 - **Weather station** - see *Weather station*.
 - **Dimmers** - with brightness.
 - **Thermometers** - a thermostat's own thermometer is read with it anyway.
@@ -531,7 +531,7 @@ keep ten polls (0.5 s).
 **Two kinds of reply.** The LAN+ card (firmware 5.53 here) ends every reply
 with a `\x00` byte, as Nexwell's
 [nexo-talk.md](https://github.com/nexwell-mk/nexo-api/blob/master/nexo-talk.md)
-says; the LAN card (firmware 5.35 at a tester's - Nexwell's own capture in
+says; the LAN card (firmware 5.35 at a tester's, as in Nexwell's own capture in
 `karta-lan.md`) ends none. The integration tells them apart by the first reply
 after the login, not by the greeting (a 5.35 unit may greet *Welcome to Nexo!*
 or *Welcome to AISIS server.*). Without the terminator a reply ends after 20 ms
@@ -539,15 +539,15 @@ of quiet following its last byte - `karta-lan.md` gives a 20 ms reply timeout,
 and on both kinds of card 600 of 600 replies came in one piece; replies that
 are complete as they are (`CMD OK`, the `pong`) end at once.
 A reply cut by a longer gap (never seen in the measurement) would be taken as
-whole; the rest is then dropped, and the log says which command's reply may
-have been incomplete.
+whole; the rest, if it arrives before the next command, is dropped, and the
+log says which command's reply may have been incomplete.
 Either card takes one command at a time: one sent before the previous reply
 is lost, so the integration never sends two at once. The diagnostics show
 which kind the card is (`reply_terminator`).
 
 **The connection is not encrypted.** At the start the client chooses the
 card's mode, and the integration asks for `plain`; the card's answer
-`NO uSSL` agrees to it. The LAN+ card also has *Enable RSA encryption* in its
+`NO uSSL` agrees to it. The LAN/LAN+ card also has *Enable RSA encryption* in its
 settings - the `uSSL` mode, which Nexwell describes as RSA (raw) 256 bit,
 RC4 240 bit and MD5, all long outdated - but its handshake is not
 documented, so the integration does not support it: keep that option off,
@@ -566,11 +566,11 @@ unit.
 
 ## Reporting a bug
 
-Open an issue on GitHub and attach the integration's diagnostics: *Settings → Devices & services → Nexwell Nexo
-→ ⋮ → Download diagnostics*. The file holds the central unit's firmware, how the connection went since Home
-Assistant started (logins, commands that lost the connection, polling cycles with no answer, reloads), the
-polling intervals and how many resources each role holds. It never holds the central unit's address or
-password, nor the name of any resource.
+Open an issue on GitHub and attach the integration's diagnostics: *Settings → Devices & services → Nexwell Nexo → ⋮
+→ Download diagnostics*. The file holds the central unit's firmware, which kind of card it is (`reply_terminator`),
+how the connection went since Home Assistant started (logins, commands that lost the connection, polling cycles
+with no answer, reloads), the polling intervals and how many resources each role holds. It never holds the central
+unit's address or password, nor the name of any resource.
 
 ## Tests
 

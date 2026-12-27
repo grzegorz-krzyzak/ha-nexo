@@ -336,7 +336,7 @@ def _cover_summary(item: dict[str, Any]) -> str:
 
 
 class NexoConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Connect to a central unit through its LAN card."""
+    """Connect to a central unit through its LAN/LAN+ card."""
 
     VERSION = 1
     MINOR_VERSION = 2
